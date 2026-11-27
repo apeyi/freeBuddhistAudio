@@ -65,7 +65,7 @@ class TranscriptViewModel @Inject constructor(
             }
 
             try {
-                val text = repository.fetchTranscript(url)
+                val text = repository.fetchTranscript(url, catNum)
                 _uiState.value = TranscriptUiState(text = text, isLoading = false)
             } catch (e: Exception) {
                 _uiState.value = TranscriptUiState(

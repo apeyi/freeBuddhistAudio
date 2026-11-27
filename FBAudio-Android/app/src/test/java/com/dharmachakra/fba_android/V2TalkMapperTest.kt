@@ -1,0 +1,113 @@
+package com.dharmachakra.fba_android
+
+import com.dharmachakra.fba_android.api.infrastructure.Serializer
+import com.dharmachakra.fba_android.api.models.HistoryItem
+import com.dharmachakra.fba_android.data.local.RecentlyListenedEntity
+import com.dharmachakra.fba_android.data.remote.api.V2TalkMapper
+import com.dharmachakra.fba_android.data.repository.HistoryRepository
+import com.dharmachakra.fba_android.data.repository.TalkRepository
+import com.dharmachakra.fba_android.domain.model.CategoryType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import com.dharmachakra.fba_android.api.models.Talk as V2Talk
+
+class V2TalkMapperTest {
+    private fun talkJson(extra: String = "", transcript: Boolean = true) = """
+        {"catNum":"01","title":"Who is the Buddha?",
+         "speaker":{"name":"Sangharakshita","slug":"Sangharakshita","image":"https://x/s.jpg"},
+         "year":1968,"language":"en","languageSource":"tagged","translationLanguage":null,
+         "genres":["Introductory"],"series":[{"catNum":"X01","title":"Three Jewels"}],
+         "blurbText":"A talk.","blurbHtml":"<p>A talk.</p>","image":null,"marqueeImage":null,
+         "omOnly":false,"hasRemaster":true,"durationSeconds":null,"remasterDurationSeconds":null,
+         "tracks":[
+           {"id":"b2","num":2,"title":"Two","audio":{"mp3":"https://x/2.mp3","durationSeconds":null}},
+           {"id":"a1","num":1,"title":"One","audio":{"mp3":"https://x/1.mp3","durationSeconds":211},
+            "remaster":{"mp3":"https://x/1r.mp3","durationSeconds":212}}],
+         "transcriptAvailable":$transcript,"downloads":{"mp3zip":null},"webUrl":"https://x" $extra}
+    """.trimIndent()
+
+    private fun decode(json: String) = Serializer.kotlinxSerializationJson.decodeFromString(V2Talk.serializer(), json)
+
+    @Test
+    fun mapsChaptersInOrderWithRemasters() {
+        val t = V2TalkMapper.toDomain(decode(talkJson()))
+        assertEquals(listOf("a1", "b2"), t.tracks.map { it.trackId })
+        assertEquals("https://x/1r.mp3", t.tracks[0].remasterAudioUrl)
+        assertEquals(212, t.tracks[0].remasterDurationSeconds)
+        assertFalse(t.tracks[1].hasRemaster)
+        assertEquals(0, t.tracks[1].durationSeconds)          // unknown length: estimated later
+        assertEquals("https://x/1.mp3", t.audioUrl)
+        assertEquals(211, t.durationSeconds)                  // falls back to the chapter total
+        assertEquals("Sangharakshita", t.speaker)
+        assertEquals("https://x/s.jpg", t.imageUrl)           // no talk image: the speaker's
+        assertEquals("Three Jewels", t.series)
+        assertEquals("/series/details?num=X01", t.seriesHref)
+    }
+
+    /** draft.7: object fields with nothing in them are left out of the JSON altogether. */
+    @Test
+    fun missingObjectFieldsDecodeAsNone() {
+        val v2 = decode(talkJson())
+        assertNull(v2.place)
+        assertNull(v2.checkpoint)
+        assertNull(v2.tracks.first { it.id == "b2" }.remaster)
+        assertNull(V2TalkMapper.toDomain(v2).checkpoint)
+    }
+
+    @Test
+    fun checkpointIsAResumePointUnlessTheTalkIsFinished() {
+        val inProgress = ""","checkpoint":{"catNum":"01","trackId":"b2","timeSeconds":40,"updatedAt":"2026-11-20T10:00:00Z","finishedAt":null}"""
+        val cp = V2TalkMapper.toDomain(decode(talkJson(inProgress))).checkpoint!!
+        assertEquals("b2", cp.trackId)
+        assertEquals(40, cp.timeSeconds)
+        val finished = ""","checkpoint":{"catNum":"01","trackId":"b2","timeSeconds":40,"updatedAt":"2026-11-20T10:00:00Z","finishedAt":"2026-11-20T10:05:00Z"}"""
+        assertNull(V2TalkMapper.toDomain(decode(talkJson(finished))).checkpoint)
+    }
+
+    @Test
+    fun transcriptMarkerRoundTrips() {
+        val t = V2TalkMapper.toDomain(decode(talkJson()))
+        assertEquals("01", V2TalkMapper.catNumFromTranscriptUrl(t.transcriptUrl))
+        assertEquals("", V2TalkMapper.toDomain(decode(talkJson(transcript = false))).transcriptUrl)
+        // An old website link (from a talk cached before the API) carries no catNum we trust.
+        assertNull(V2TalkMapper.catNumFromTranscriptUrl("https://www.freebuddhistaudio.com/texts/read?num=001"))
+    }
+
+    @Test
+    fun historyMergeKeepsTheNewerListenAndLocalProgress() {
+        val item = Serializer.kotlinxSerializationJson.decodeFromString(HistoryItem.serializer(), """
+            {"talk":{"kind":"talk","id":"01","title":"Who is the Buddha?","subtitle":"Sangharakshita","image":"https://x/i.jpg",
+                     "year":1968,"language":"en","speaker":"Sangharakshita","place":null,"placeName":null,"omOnly":false,
+                     "talkCount":null,"hasRemaster":true,"durationSeconds":3271,"webUrl":"https://x"},
+             "lastListenedAt":"2026-11-20T10:00:00Z","listens":2,"action":"streamStart"}
+        """.trimIndent())
+        val serverMs = item.lastListenedAt.toInstant().toEpochMilli()
+
+        val fresh = HistoryRepository.merge(null, item)
+        assertEquals("01", fresh.catNum)
+        assertEquals("Sangharakshita", fresh.speaker)
+        assertEquals(serverMs, fresh.listenedAt)
+        assertEquals(3271, fresh.totalDurationSeconds)
+
+        val local = RecentlyListenedEntity("01", "Local title", "S", "", positionMs = 5_000, totalDurationSeconds = 100, listenedAt = serverMs + 1_000)
+        val merged = HistoryRepository.merge(local, item)
+        assertEquals(serverMs + 1_000, merged.listenedAt)     // the phone played it more recently
+        assertEquals(5_000, merged.positionMs)
+        assertEquals(100, merged.totalDurationSeconds)
+        assertEquals("Local title", merged.title)
+
+        assertEquals(serverMs, HistoryRepository.merge(local.copy(listenedAt = 1), item).listenedAt)
+    }
+
+    @Test
+    fun browseCategoriesAreSangharakshitaThenYears() {
+        val cats = TalkRepository.browseCategories(2026)
+        assertEquals(CategoryType.SANGHARAKSHITA, cats.first().type)
+        assertEquals("2026", cats[1].name)
+        assertEquals("2010", cats.last().name)
+        assertTrue(cats[1].browseUrl.endsWith("/browse?y=2026"))
+    }
+}

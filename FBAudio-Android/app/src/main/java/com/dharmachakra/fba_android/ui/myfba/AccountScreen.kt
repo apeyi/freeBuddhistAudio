@@ -93,7 +93,7 @@ fun AccountScreen(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    auth.username.ifBlank { "Logged in" },
+                    auth.username.ifBlank { "Signed in" },
                     style = MaterialTheme.typography.titleLarge,
                     textAlign = TextAlign.Center,
                 )
@@ -130,7 +130,7 @@ fun AccountScreen(
             ) {
                 Icon(Icons.Default.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.height(0.dp))
-                Text("  Log out")
+                Text("  Sign out")
             }
         }
     }

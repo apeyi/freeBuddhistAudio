@@ -115,7 +115,7 @@ fun HomeScreen(
                     )
                     if (FeatureFlags.AUTH) {
                         TextButton(onClick = { if (auth.loggedIn) onAccountClick() else onLoginClick() }) {
-                            Text(if (auth.loggedIn) auth.username.ifBlank { "My account" } else "Log in")
+                            Text(if (auth.loggedIn) auth.username.ifBlank { "My account" } else "Sign in")
                         }
                     }
                 }

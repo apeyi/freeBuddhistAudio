@@ -114,7 +114,7 @@ fun MyFbaScreen(
                             when {
                                 auth.loggedIn -> {
                                     Text(
-                                        auth.username.ifBlank { "Logged in" },
+                                        auth.username.ifBlank { "Signed in" },
                                         style = MaterialTheme.typography.titleMedium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -135,9 +135,9 @@ fun MyFbaScreen(
                                     )
                                 }
                                 FeatureFlags.AUTH -> {
-                                    Text("Not logged in", style = MaterialTheme.typography.titleMedium)
+                                    Text("Not signed in", style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        "Log in with your FBA account to sync your listening history.",
+                                        "Sign in with your Triratna account to sync your listening history.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -155,9 +155,9 @@ fun MyFbaScreen(
                         if (FeatureFlags.AUTH) {
                             Spacer(Modifier.width(12.dp))
                             if (auth.loggedIn) {
-                                OutlinedButton(onClick = { viewModel.logout() }) { Text("Log out") }
+                                OutlinedButton(onClick = { viewModel.logout() }) { Text("Sign out") }
                             } else {
-                                Button(onClick = onLoginClick) { Text("Log in") }
+                                Button(onClick = onLoginClick) { Text("Sign in") }
                             }
                         }
                     }

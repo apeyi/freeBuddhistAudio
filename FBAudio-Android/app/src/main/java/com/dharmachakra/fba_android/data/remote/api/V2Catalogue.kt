@@ -11,7 +11,10 @@ import com.dharmachakra.fba_android.api.models.ListKind
 import com.dharmachakra.fba_android.api.models.MenuNodeKind
 import com.dharmachakra.fba_android.api.models.SearchKind
 import com.dharmachakra.fba_android.api.models.Series
-import com.dharmachakra.fba_android.data.remote.FBAScraper
+import com.dharmachakra.fba_android.api.models.TranscriptFormat
+import com.dharmachakra.fba_android.api.infrastructure.ClientException
+import com.dharmachakra.fba_android.domain.model.Talk
+import com.dharmachakra.fba_android.data.remote.BrowsePaths
 import com.dharmachakra.fba_android.domain.model.ContentSource
 import com.dharmachakra.fba_android.domain.model.DigitalLegacy
 import com.dharmachakra.fba_android.domain.model.ListPage
@@ -29,8 +32,8 @@ import com.dharmachakra.fba_android.api.models.MenuNode as V2MenuNode
  * the v2 models back onto the app's existing domain shapes (`ListPage`,
  * `SearchResult`, `MenuNode`, `DigitalLegacy`), so the screens and their routing
  * (`ContentSource`) are unchanged — only the data source moved off the scraper.
- * Anonymous only: talk detail / account data stay on the cookie path until the
- * v2 auth endpoints ship.
+ * Requests carry the bearer token when signed in, so Order members get Order-only
+ * content and each talk carries the account's saved position.
  */
 @Singleton
 class V2Catalogue @Inject constructor(
@@ -84,6 +87,30 @@ class V2Catalogue @Inject constructor(
         }
     }
 
+    // ---- talk + transcript -------------------------------------------------
+
+    /** A talk with its chapters; null when FBA has no such talk. Throws [OrderOnlyException] on Order-only talks. */
+    suspend fun getTalk(catNum: String): Talk? = withContext(Dispatchers.IO) {
+        try {
+            V2TalkMapper.toDomain(catalogue.getTalk(catNum))
+        } catch (e: ClientException) {
+            when (e.statusCode) {
+                404 -> null
+                403 -> throw OrderOnlyException()
+                else -> throw e
+            }
+        }
+    }
+
+    /** A talk's transcript as plain text with paragraph breaks. */
+    suspend fun getTranscriptText(catNum: String): String = withContext(Dispatchers.IO) {
+        try {
+            catalogue.getTranscript(catNum, format = TranscriptFormat.TEXT).content
+        } catch (e: ClientException) {
+            if (e.statusCode == 403) throw OrderOnlyException() else throw e
+        }
+    }
+
     // ---- menu --------------------------------------------------------------
 
     suspend fun getMenu(): List<MenuNode> = withContext(Dispatchers.IO) {
@@ -107,7 +134,7 @@ class V2Catalogue @Inject constructor(
         (indexPage(type, 1, INDEX_PAGE)?.items ?: emptyList())
             .mapNotNull { item ->
                 val r = item.toSearchResult()
-                r.imageUrl.takeIf { it.isNotBlank() }?.let { FBAScraper.normalizeBrowsePathStatic(r.path) to it }
+                r.imageUrl.takeIf { it.isNotBlank() }?.let { BrowsePaths.normalize(r.path) to it }
             }.toMap()
     }
 

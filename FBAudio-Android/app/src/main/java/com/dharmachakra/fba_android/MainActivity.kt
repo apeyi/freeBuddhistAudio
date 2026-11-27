@@ -60,6 +60,11 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // Back from signing in: https://www.freebuddhistaudio.com/app/auth?code=…&state=…
+        if (com.dharmachakra.fba_android.data.auth.Pkce.isRedirect(uri.scheme, uri.host, uri.path)) {
+            return DeepLink.AuthReturn(uri)
+        }
+
         // HTTPS deep links: freebuddhistaudio.com/audio/details?num=01
         val host = uri.host ?: return null
         if (host != "www.freebuddhistaudio.com" && host != "freebuddhistaudio.com") return null

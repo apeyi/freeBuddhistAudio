@@ -2,7 +2,7 @@ package com.dharmachakra.fba_android.data.repository
 
 import com.dharmachakra.fba_android.data.local.AppSettings
 import com.dharmachakra.fba_android.data.local.ContentCache
-import com.dharmachakra.fba_android.data.remote.FBAScraper
+import com.dharmachakra.fba_android.data.remote.BrowsePaths
 import com.dharmachakra.fba_android.data.remote.SiteMenuParser
 import com.dharmachakra.fba_android.domain.FuzzyMatch
 import com.dharmachakra.fba_android.domain.LanguageFilter
@@ -21,7 +21,6 @@ import javax.inject.Inject
  * the network fails a stale cache entry is still returned.
  */
 class ContentRepository @Inject constructor(
-    private val scraper: FBAScraper,
     private val v2: com.dharmachakra.fba_android.data.remote.api.V2Catalogue,
     private val cache: ContentCache,
     private val settings: AppSettings,
@@ -162,7 +161,7 @@ class ContentRepository @Inject constructor(
      */
     private suspend fun nameEntries(type: String, section: String): List<SearchResult> {
         val index = getIndexEntries(type)
-        val byPath = index.associateBy { FBAScraper.normalizeBrowsePathStatic(it.path) }.toMutableMap()
+        val byPath = index.associateBy { BrowsePaths.normalize(it.path) }.toMutableMap()
         val menu = try { getMenu() } catch (_: Exception) { emptyList() }
         fun visit(node: MenuNode) {
             val source = node.toSource()
@@ -172,7 +171,7 @@ class ContentRepository @Inject constructor(
                 else -> null
             }
             if (path != null) {
-                val key = FBAScraper.normalizeBrowsePathStatic(path)
+                val key = BrowsePaths.normalize(path)
                 val existing = byPath[key]
                 val label = node.label.replaceFirstChar { it.uppercase() }
                 byPath[key] = if (existing != null) {
@@ -225,6 +224,13 @@ class ContentRepository @Inject constructor(
         } catch (e: Exception) {
             cached?.first
         }
+    }
+
+    /** Signed in or out: what FBA returns has changed (Order-only content), so forget every cached copy. */
+    suspend fun onSessionChanged() {
+        menuMutex.withLock { menuMemo = null }
+        invalidateMemo()
+        cache.clear()
     }
 
     /** Drop in-memory page copies (e.g. after the language setting changes). */

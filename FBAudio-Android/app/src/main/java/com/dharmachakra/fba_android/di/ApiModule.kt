@@ -14,7 +14,9 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import com.dharmachakra.fba_android.BuildConfig
 import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
 import java.util.concurrent.TimeUnit
 import javax.inject.Named
 import javax.inject.Singleton
@@ -32,6 +34,11 @@ import javax.inject.Singleton
 object ApiModule {
     private const val BASE_URL = "https://www.freebuddhistaudio.com/api/v2"
 
+    /** Request line + status only, and only in debug builds (never headers or bodies: they carry tokens). */
+    private fun debugLogging() = HttpLoggingInterceptor().apply {
+        level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
+    }
+
     @Provides @Singleton @Named("plainApiClient")
     fun providePlainHttpClient(): OkHttpClient =
         OkHttpClient.Builder()
@@ -40,14 +47,20 @@ object ApiModule {
             .readTimeout(30, TimeUnit.SECONDS)
             .build()
 
+    /**
+     * Shares the plain client's connection pool, so every API call reuses one
+     * HTTPS connection (FBA: a new connection costs about 300 ms).
+     */
     @Provides @Singleton @Named("apiClient")
-    fun provideApiHttpClient(tokenStore: TokenStore, v2Auth: V2Auth): OkHttpClient =
-        OkHttpClient.Builder()
-            .addInterceptor(ApiHeadersInterceptor())
+    fun provideApiHttpClient(
+        @Named("plainApiClient") plain: OkHttpClient,
+        tokenStore: TokenStore,
+        v2Auth: V2Auth,
+    ): OkHttpClient =
+        plain.newBuilder()
             .addInterceptor(BearerInterceptor(tokenStore))
             .authenticator(TokenAuthenticator(tokenStore, v2Auth))
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
+            .addInterceptor(debugLogging())
             .build()
 
     @Provides @Singleton

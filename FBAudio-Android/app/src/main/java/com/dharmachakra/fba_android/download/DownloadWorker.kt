@@ -12,7 +12,6 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.dharmachakra.fba_android.data.local.DownloadDao
 import com.dharmachakra.fba_android.data.local.DownloadStatus
-import com.dharmachakra.fba_android.data.remote.TranscriptParser
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
@@ -31,6 +30,7 @@ class DownloadWorker @AssistedInject constructor(
     @Assisted workerParams: WorkerParameters,
     private val client: OkHttpClient,
     private val downloadDao: DownloadDao,
+    private val catalogue: com.dharmachakra.fba_android.data.remote.api.V2Catalogue,
 ) : CoroutineWorker(appContext, workerParams) {
 
     companion object {
@@ -189,16 +189,9 @@ class DownloadWorker @AssistedInject constructor(
             val transcriptUrl = inputData.getString(KEY_TRANSCRIPT_URL)
             if (!transcriptUrl.isNullOrBlank() && !isStopped) {
                 try {
-                    client.newCall(Request.Builder().url(transcriptUrl).build()).execute().use { resp ->
-                        if (resp.isSuccessful) {
-                            val html = resp.body?.string() ?: ""
-                            if (html.isNotBlank()) {
-                                val text = TranscriptParser.parseTranscriptHtml(html)
-                                if (text.isNotBlank()) {
-                                    File(transcriptFilePath(applicationContext, catNum)).writeText(text)
-                                }
-                            }
-                        }
+                    val text = catalogue.getTranscriptText(catNum)
+                    if (text.isNotBlank()) {
+                        File(transcriptFilePath(applicationContext, catNum)).writeText(text)
                     }
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
