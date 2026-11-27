@@ -34,6 +34,7 @@ import kotlinx.serialization.Contextual
  * @param textSearch `/search/text` is live
  * @param membership Subscriptions exist and `/me` carries membership
  * @param playlists 
+ * @param donations `POST /donations` is live; `Meta.donations` then says to whom
  */
 @Serializable
 
@@ -48,7 +49,11 @@ data class Features (
     val membership: kotlin.Boolean,
 
     @SerialName(value = "playlists")
-    val playlists: kotlin.Boolean
+    val playlists: kotlin.Boolean,
+
+    /* `POST /donations` is live; `Meta.donations` then says to whom */
+    @SerialName(value = "donations")
+    val donations: kotlin.Boolean
 
 ) {
 

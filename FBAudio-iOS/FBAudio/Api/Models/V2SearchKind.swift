@@ -10,11 +10,13 @@ import Foundation
 import AnyCodable
 #endif
 
+/** &#x60;podcast&#x60; finds episodes of both podcasts by title or speaker, newest first. Just after a server deploy it may find none for a few seconds, while the feeds are read. &#x60;text&#x60; searches the words of every transcript and other text, best match first: every word must appear, as a whole word; quoted phrases are kept together; words under three letters and the commonest words (\&quot;the\&quot;, \&quot;of\&quot;) are skipped. It leaves out Order-only texts, Sangharakshita&#39;s seminars among them, unless the caller has the Order role, and never says how many it left out. &#x60;speaker&#x60; filters &#x60;text&#x60; results; &#x60;year&#x60; and &#x60;languages&#x60; do not apply to them.  */
 public enum V2SearchKind: String, Codable, CaseIterable {
     case talk = "talk"
     case series = "series"
     case speaker = "speaker"
     case place = "place"
     case collection = "collection"
+    case podcast = "podcast"
     case text = "text"
 }

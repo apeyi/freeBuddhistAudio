@@ -23,17 +23,23 @@
 
 package com.dharmachakra.fba_android.api.models
 
+import com.dharmachakra.fba_android.api.models.MenuNodeKind
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
+ * A featured post from the website's front-page carousel, in the site's order (the site shows them in a random order; shuffle on the client to match). Posts with a built-in audio player are left out. 
  *
  * @param id 
  * @param title 
+ * @param subtitle 
+ * @param description The post's short text, as plain text
  * @param image 
+ * @param bandColor The colour an editor chose for the card's band, as `#RRGGBB`: one of the website's own colours, which are the FBA palette's base colours (`#00ADEF` FBA Blue, `#DBAF55` remaster gold, and so on). The design shows the palette's deeper shade of it. `null` when none was chosen: use the colour of the hour. 
+ * @param linkKind 
+ * @param target What the post opens, read as for a menu entry: with `linkKind` `talk`, `/talks/{target}`; `series`, `/series/{target}`; `collection`, `/collections/{target}`; and so on. `page` and `external` open `webUrl`. 
  * @param webUrl 
  */
 @Serializable
@@ -46,8 +52,26 @@ data class HighlightedContent (
     @SerialName(value = "title")
     val title: kotlin.String,
 
+    @SerialName(value = "subtitle")
+    val subtitle: kotlin.String?,
+
+    /* The post's short text, as plain text */
+    @SerialName(value = "description")
+    val description: kotlin.String?,
+
     @SerialName(value = "image")
     val image: kotlin.String?,
+
+    /* The colour an editor chose for the card's band, as `#RRGGBB`: one of the website's own colours, which are the FBA palette's base colours (`#00ADEF` FBA Blue, `#DBAF55` remaster gold, and so on). The design shows the palette's deeper shade of it. `null` when none was chosen: use the colour of the hour.  */
+    @SerialName(value = "bandColor")
+    val bandColor: kotlin.String?,
+
+    @Contextual @SerialName(value = "linkKind")
+    val linkKind: MenuNodeKind,
+
+    /* What the post opens, read as for a menu entry: with `linkKind` `talk`, `/talks/{target}`; `series`, `/series/{target}`; `collection`, `/collections/{target}`; and so on. `page` and `external` open `webUrl`.  */
+    @SerialName(value = "target")
+    val target: kotlin.String?,
 
     @SerialName(value = "webUrl")
     val webUrl: kotlin.String

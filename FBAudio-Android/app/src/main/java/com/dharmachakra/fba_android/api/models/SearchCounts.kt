@@ -36,7 +36,8 @@ import kotlinx.serialization.Contextual
  * @param speaker 
  * @param place 
  * @param collection 
- * @param text 0 until transcript search is enabled
+ * @param podcast 
+ * @param text Transcripts the caller may read
  */
 @Serializable
 
@@ -57,7 +58,10 @@ data class SearchCounts (
     @SerialName(value = "collection")
     val collection: kotlin.Int,
 
-    /* 0 until transcript search is enabled */
+    @SerialName(value = "podcast")
+    val podcast: kotlin.Int,
+
+    /* Transcripts the caller may read */
     @SerialName(value = "text")
     val text: kotlin.Int
 

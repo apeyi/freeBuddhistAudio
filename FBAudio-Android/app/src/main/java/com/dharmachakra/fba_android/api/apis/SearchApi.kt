@@ -64,7 +64,8 @@ open class SearchApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
      * 
      * @param kind 
      * @param q 
-     * @param language Restrict to talks in this language (ISO 639-1) (optional)
+     * @param languages The app&#39;s \&quot;Talk languages\&quot;: talks in any of these ISO 639-1 codes (as listed by &#x60;/meta&#x60;), comma-separated. A talk matches on its ListItem &#x60;language&#x60;, so untagged talks match &#x60;en&#x60;. Only talks are filtered; on search, series, speakers, places and collections are not. Leave it out for every language.  (optional)
+     * @param language One language, as &#x60;languages&#x60; with one code. Use &#x60;languages&#x60;; this is ignored when both are sent. (optional)
      * @param year  (optional)
      * @param speaker Speaker slug (optional)
      * @param page  (optional, default to 1)
@@ -78,8 +79,8 @@ open class SearchApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun search(kind: SearchKind, q: kotlin.String, language: kotlin.String? = null, year: kotlin.Int? = null, speaker: kotlin.String? = null, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : SearchPage {
-        val localVarResponse = searchWithHttpInfo(kind = kind, q = q, language = language, year = year, speaker = speaker, page = page, pageSize = pageSize)
+    fun search(kind: SearchKind, q: kotlin.String, languages: kotlin.collections.List<kotlin.String>? = null, language: kotlin.String? = null, year: kotlin.Int? = null, speaker: kotlin.String? = null, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : SearchPage {
+        val localVarResponse = searchWithHttpInfo(kind = kind, q = q, languages = languages, language = language, year = year, speaker = speaker, page = page, pageSize = pageSize)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as SearchPage
@@ -102,7 +103,8 @@ open class SearchApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
      * 
      * @param kind 
      * @param q 
-     * @param language Restrict to talks in this language (ISO 639-1) (optional)
+     * @param languages The app&#39;s \&quot;Talk languages\&quot;: talks in any of these ISO 639-1 codes (as listed by &#x60;/meta&#x60;), comma-separated. A talk matches on its ListItem &#x60;language&#x60;, so untagged talks match &#x60;en&#x60;. Only talks are filtered; on search, series, speakers, places and collections are not. Leave it out for every language.  (optional)
+     * @param language One language, as &#x60;languages&#x60; with one code. Use &#x60;languages&#x60;; this is ignored when both are sent. (optional)
      * @param year  (optional)
      * @param speaker Speaker slug (optional)
      * @param page  (optional, default to 1)
@@ -113,8 +115,8 @@ open class SearchApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun searchWithHttpInfo(kind: SearchKind, q: kotlin.String, language: kotlin.String?, year: kotlin.Int?, speaker: kotlin.String?, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<SearchPage?> {
-        val localVariableConfig = searchRequestConfig(kind = kind, q = q, language = language, year = year, speaker = speaker, page = page, pageSize = pageSize)
+    fun searchWithHttpInfo(kind: SearchKind, q: kotlin.String, languages: kotlin.collections.List<kotlin.String>?, language: kotlin.String?, year: kotlin.Int?, speaker: kotlin.String?, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<SearchPage?> {
+        val localVariableConfig = searchRequestConfig(kind = kind, q = q, languages = languages, language = language, year = year, speaker = speaker, page = page, pageSize = pageSize)
 
         return request<Unit, SearchPage>(
             localVariableConfig
@@ -126,18 +128,22 @@ open class SearchApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
      *
      * @param kind 
      * @param q 
-     * @param language Restrict to talks in this language (ISO 639-1) (optional)
+     * @param languages The app&#39;s \&quot;Talk languages\&quot;: talks in any of these ISO 639-1 codes (as listed by &#x60;/meta&#x60;), comma-separated. A talk matches on its ListItem &#x60;language&#x60;, so untagged talks match &#x60;en&#x60;. Only talks are filtered; on search, series, speakers, places and collections are not. Leave it out for every language.  (optional)
+     * @param language One language, as &#x60;languages&#x60; with one code. Use &#x60;languages&#x60;; this is ignored when both are sent. (optional)
      * @param year  (optional)
      * @param speaker Speaker slug (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return RequestConfig
      */
-    fun searchRequestConfig(kind: SearchKind, q: kotlin.String, language: kotlin.String?, year: kotlin.Int?, speaker: kotlin.String?, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
+    fun searchRequestConfig(kind: SearchKind, q: kotlin.String, languages: kotlin.collections.List<kotlin.String>?, language: kotlin.String?, year: kotlin.Int?, speaker: kotlin.String?, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
                 put("q", listOf(q.toString()))
+                if (languages != null) {
+                    put("languages", toMultiValue(languages.toList(), "csv"))
+                }
                 if (language != null) {
                     put("language", listOf(language.toString()))
                 }
@@ -172,7 +178,8 @@ open class SearchApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
      * Search every kind at once, a few results per kind
      * Builds the search screen&#39;s chips and first rows from one request. Page a single kind with &#x60;/search/{kind}&#x60;.
      * @param q 
-     * @param language Restrict to talks in this language (ISO 639-1) (optional)
+     * @param languages The app&#39;s \&quot;Talk languages\&quot;: talks in any of these ISO 639-1 codes (as listed by &#x60;/meta&#x60;), comma-separated. A talk matches on its ListItem &#x60;language&#x60;, so untagged talks match &#x60;en&#x60;. Only talks are filtered; on search, series, speakers, places and collections are not. Leave it out for every language.  (optional)
+     * @param language One language, as &#x60;languages&#x60; with one code. Use &#x60;languages&#x60;; this is ignored when both are sent. (optional)
      * @return SearchOverview
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -182,8 +189,8 @@ open class SearchApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun searchOverview(q: kotlin.String, language: kotlin.String? = null) : SearchOverview {
-        val localVarResponse = searchOverviewWithHttpInfo(q = q, language = language)
+    fun searchOverview(q: kotlin.String, languages: kotlin.collections.List<kotlin.String>? = null, language: kotlin.String? = null) : SearchOverview {
+        val localVarResponse = searchOverviewWithHttpInfo(q = q, languages = languages, language = language)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as SearchOverview
@@ -205,15 +212,16 @@ open class SearchApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
      * Search every kind at once, a few results per kind
      * Builds the search screen&#39;s chips and first rows from one request. Page a single kind with &#x60;/search/{kind}&#x60;.
      * @param q 
-     * @param language Restrict to talks in this language (ISO 639-1) (optional)
+     * @param languages The app&#39;s \&quot;Talk languages\&quot;: talks in any of these ISO 639-1 codes (as listed by &#x60;/meta&#x60;), comma-separated. A talk matches on its ListItem &#x60;language&#x60;, so untagged talks match &#x60;en&#x60;. Only talks are filtered; on search, series, speakers, places and collections are not. Leave it out for every language.  (optional)
+     * @param language One language, as &#x60;languages&#x60; with one code. Use &#x60;languages&#x60;; this is ignored when both are sent. (optional)
      * @return ApiResponse<SearchOverview?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun searchOverviewWithHttpInfo(q: kotlin.String, language: kotlin.String?) : ApiResponse<SearchOverview?> {
-        val localVariableConfig = searchOverviewRequestConfig(q = q, language = language)
+    fun searchOverviewWithHttpInfo(q: kotlin.String, languages: kotlin.collections.List<kotlin.String>?, language: kotlin.String?) : ApiResponse<SearchOverview?> {
+        val localVariableConfig = searchOverviewRequestConfig(q = q, languages = languages, language = language)
 
         return request<Unit, SearchOverview>(
             localVariableConfig
@@ -224,14 +232,18 @@ open class SearchApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
      * To obtain the request config of the operation searchOverview
      *
      * @param q 
-     * @param language Restrict to talks in this language (ISO 639-1) (optional)
+     * @param languages The app&#39;s \&quot;Talk languages\&quot;: talks in any of these ISO 639-1 codes (as listed by &#x60;/meta&#x60;), comma-separated. A talk matches on its ListItem &#x60;language&#x60;, so untagged talks match &#x60;en&#x60;. Only talks are filtered; on search, series, speakers, places and collections are not. Leave it out for every language.  (optional)
+     * @param language One language, as &#x60;languages&#x60; with one code. Use &#x60;languages&#x60;; this is ignored when both are sent. (optional)
      * @return RequestConfig
      */
-    fun searchOverviewRequestConfig(q: kotlin.String, language: kotlin.String?) : RequestConfig<Unit> {
+    fun searchOverviewRequestConfig(q: kotlin.String, languages: kotlin.collections.List<kotlin.String>?, language: kotlin.String?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
                 put("q", listOf(q.toString()))
+                if (languages != null) {
+                    put("languages", toMultiValue(languages.toList(), "csv"))
+                }
                 if (language != null) {
                     put("language", listOf(language.toString()))
                 }

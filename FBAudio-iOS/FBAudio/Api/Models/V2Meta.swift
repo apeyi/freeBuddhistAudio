@@ -15,14 +15,16 @@ public struct V2Meta: Codable, JSONEncodable, Hashable {
     public var apiVersion: String
     public var minAppVersion: V2MinAppVersion
     public var features: V2Features
+    public var donations: V2DonationSettings?
     public var languages: [V2Language]
     /** Origin that serves audio and images */
     public var mediaCdn: String
 
-    public init(apiVersion: String, minAppVersion: V2MinAppVersion, features: V2Features, languages: [V2Language], mediaCdn: String) {
+    public init(apiVersion: String, minAppVersion: V2MinAppVersion, features: V2Features, donations: V2DonationSettings? = nil, languages: [V2Language], mediaCdn: String) {
         self.apiVersion = apiVersion
         self.minAppVersion = minAppVersion
         self.features = features
+        self.donations = donations
         self.languages = languages
         self.mediaCdn = mediaCdn
     }
@@ -31,6 +33,7 @@ public struct V2Meta: Codable, JSONEncodable, Hashable {
         case apiVersion
         case minAppVersion
         case features
+        case donations
         case languages
         case mediaCdn
     }
@@ -42,6 +45,7 @@ public struct V2Meta: Codable, JSONEncodable, Hashable {
         try container.encode(apiVersion, forKey: .apiVersion)
         try container.encode(minAppVersion, forKey: .minAppVersion)
         try container.encode(features, forKey: .features)
+        try container.encodeIfPresent(donations, forKey: .donations)
         try container.encode(languages, forKey: .languages)
         try container.encode(mediaCdn, forKey: .mediaCdn)
     }

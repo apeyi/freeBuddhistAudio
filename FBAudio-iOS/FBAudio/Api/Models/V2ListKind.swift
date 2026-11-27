@@ -22,6 +22,7 @@ public enum V2ListKind: String, Codable, CaseIterable {
     case seriesotherspeakers = "seriesOtherSpeakers"
     case allseries = "allSeries"
     case ordertalks = "orderTalks"
+    case remastered = "remastered"
     case unknown = "unknown"
 
     public init(from decoder: Decoder) throws {

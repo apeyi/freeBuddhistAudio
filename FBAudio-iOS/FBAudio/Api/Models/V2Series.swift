@@ -15,6 +15,8 @@ public struct V2Series: Codable, JSONEncodable, Hashable {
     public var catNum: String
     public var title: String
     public var speaker: V2SpeakerRef?
+    /** Everyone who speaks in the series' talks the caller can see, in talk order, without repeats. `speaker` is the site's credit, which is \"Various\" for a series by several speakers; the design shows up to three names from here instead, and \"Various\" for four or more.  */
+    public var speakers: [V2SpeakerRef]
     public var year: Int?
     public var blurbText: String
     public var blurbHtml: String
@@ -26,10 +28,11 @@ public struct V2Series: Codable, JSONEncodable, Hashable {
     public var members: [V2ListItem]
     public var webUrl: String
 
-    public init(catNum: String, title: String, speaker: V2SpeakerRef? = nil, year: Int?, blurbText: String, blurbHtml: String, image: String?, marqueeImage: String?, hasRemaster: Bool, omOnly: Bool, members: [V2ListItem], webUrl: String) {
+    public init(catNum: String, title: String, speaker: V2SpeakerRef? = nil, speakers: [V2SpeakerRef], year: Int?, blurbText: String, blurbHtml: String, image: String?, marqueeImage: String?, hasRemaster: Bool, omOnly: Bool, members: [V2ListItem], webUrl: String) {
         self.catNum = catNum
         self.title = title
         self.speaker = speaker
+        self.speakers = speakers
         self.year = year
         self.blurbText = blurbText
         self.blurbHtml = blurbHtml
@@ -45,6 +48,7 @@ public struct V2Series: Codable, JSONEncodable, Hashable {
         case catNum
         case title
         case speaker
+        case speakers
         case year
         case blurbText
         case blurbHtml
@@ -63,6 +67,7 @@ public struct V2Series: Codable, JSONEncodable, Hashable {
         try container.encode(catNum, forKey: .catNum)
         try container.encode(title, forKey: .title)
         try container.encodeIfPresent(speaker, forKey: .speaker)
+        try container.encode(speakers, forKey: .speakers)
         try container.encode(year, forKey: .year)
         try container.encode(blurbText, forKey: .blurbText)
         try container.encode(blurbHtml, forKey: .blurbHtml)

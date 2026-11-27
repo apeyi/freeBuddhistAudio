@@ -37,7 +37,7 @@ import kotlinx.serialization.encoding.Encoder
 /**
  * Response-only; may gain values. Treat an unrecognised value as `unknown`. Never send `unknown` in a request.
  *
- * Values: TALK,SERIES,SPEAKER,PLACE,THEME,YEAR,COLLECTION,GENRE,UNKNOWN
+ * Values: TALK,SERIES,SPEAKER,PLACE,THEME,YEAR,COLLECTION,GENRE,PODCAST_EPISODE,TEXT,UNKNOWN
  */
 @Serializable(with = ListItemKindSerializer::class)
 enum class ListItemKind(val value: kotlin.String) {
@@ -65,6 +65,12 @@ enum class ListItemKind(val value: kotlin.String) {
 
     @SerialName(value = "genre")
     GENRE("genre"),
+
+    @SerialName(value = "podcastEpisode")
+    PODCAST_EPISODE("podcastEpisode"),
+
+    @SerialName(value = "text")
+    TEXT("text"),
 
     @SerialName(value = "unknown")
     UNKNOWN("unknown");

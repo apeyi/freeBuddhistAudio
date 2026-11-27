@@ -23,6 +23,7 @@
 
 package com.dharmachakra.fba_android.api.models
 
+import com.dharmachakra.fba_android.api.models.CollectionRef
 import com.dharmachakra.fba_android.api.models.ListItem
 import com.dharmachakra.fba_android.api.models.Paging
 
@@ -38,8 +39,10 @@ import kotlinx.serialization.Contextual
  * @param descriptionText 
  * @param descriptionHtml 
  * @param image 
+ * @param children Its sub-collections, in the site's menu order: a top-level page shows these as tiles (\"8 collections\"), and `items` are then all of its talks. Empty for a sub-collection. `parent` is set on a sub-collection, for its \"In Meditation & mindfulness\" link. Both come from the menus: a menu group with an \"all …\" collection makes that collection the parent of the group's other collections. 
  * @param items 
  * @param paging 
+ * @param parent 
  */
 @Serializable
 
@@ -60,11 +63,18 @@ data class CollectionPage (
     @SerialName(value = "image")
     val image: kotlin.String?,
 
+    /* Its sub-collections, in the site's menu order: a top-level page shows these as tiles (\"8 collections\"), and `items` are then all of its talks. Empty for a sub-collection. `parent` is set on a sub-collection, for its \"In Meditation & mindfulness\" link. Both come from the menus: a menu group with an \"all …\" collection makes that collection the parent of the group's other collections.  */
+    @SerialName(value = "children")
+    val children: kotlin.collections.List<ListItem>,
+
     @SerialName(value = "items")
     val items: kotlin.collections.List<ListItem>,
 
     @SerialName(value = "paging")
-    val paging: Paging
+    val paging: Paging,
+
+    @SerialName(value = "parent")
+    val parent: CollectionRef? = null
 
 ) {
 

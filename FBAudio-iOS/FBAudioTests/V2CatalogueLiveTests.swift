@@ -66,7 +66,7 @@ final class V2CatalogueLiveTests: XCTestCase {
         let json = #"""
         {"kind":"podcast","id":"X1","title":"T","subtitle":null,"image":null,"year":null,
          "language":null,"speaker":null,"place":null,"placeName":null,"omOnly":false,
-         "talkCount":null,"hasRemaster":null,"webUrl":"https://x"}
+         "talkCount":null,"hasRemaster":null,"durationSeconds":null,"webUrl":"https://x"}
         """#.data(using: .utf8)!
         let item = try CodableHelper.jsonDecoder.decode(V2ListItem.self, from: json)
         XCTAssertEqual(item.kind, .unknown)

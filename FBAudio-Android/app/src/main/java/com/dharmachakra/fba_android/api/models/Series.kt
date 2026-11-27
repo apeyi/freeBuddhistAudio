@@ -35,6 +35,7 @@ import kotlinx.serialization.Contextual
  *
  * @param catNum 
  * @param title 
+ * @param speakers Everyone who speaks in the series' talks the caller can see, in talk order, without repeats. `speaker` is the site's credit, which is \"Various\" for a series by several speakers; the design shows up to three names from here instead, and \"Various\" for four or more. 
  * @param year 
  * @param blurbText 
  * @param blurbHtml 
@@ -55,6 +56,10 @@ data class Series (
 
     @SerialName(value = "title")
     val title: kotlin.String,
+
+    /* Everyone who speaks in the series' talks the caller can see, in talk order, without repeats. `speaker` is the site's credit, which is \"Various\" for a series by several speakers; the design shows up to three names from here instead, and \"Various\" for four or more.  */
+    @SerialName(value = "speakers")
+    val speakers: kotlin.collections.List<SpeakerRef>,
 
     @SerialName(value = "year")
     val year: kotlin.Int?,

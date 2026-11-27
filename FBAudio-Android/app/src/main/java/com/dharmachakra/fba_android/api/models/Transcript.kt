@@ -23,7 +23,10 @@
 
 package com.dharmachakra.fba_android.api.models
 
+import com.dharmachakra.fba_android.api.models.ListItem
+import com.dharmachakra.fba_android.api.models.SpeakerRef
 import com.dharmachakra.fba_android.api.models.TranscriptFormat
+import com.dharmachakra.fba_android.api.models.TranscriptKind
 import com.dharmachakra.fba_android.api.models.TranscriptStatus
 
 import kotlinx.serialization.Serializable
@@ -33,26 +36,44 @@ import kotlinx.serialization.Contextual
 /**
  * 
  *
- * @param catNum 
+ * @param id The text's id, for `/texts/{id}`
+ * @param catNum The talk's catalogue number when it transcribes a talk the caller can see, otherwise the same as `id`
+ * @param kind 
  * @param title 
- * @param author Transcriber or editor credit
+ * @param author The speaker or writer, as the text credits them
+ * @param omOnly 
  * @param status 
  * @param format 
  * @param content Plain text with paragraph breaks, or HTML when `format` is `html`
+ * @param pdfUrl The PDF, for the reader's PDF tool; `null` when there is none
+ * @param webUrl The text on the website, for Share
+ * @param speaker 
+ * @param talk 
  */
 @Serializable
 
 data class Transcript (
 
+    /* The text's id, for `/texts/{id}` */
+    @SerialName(value = "id")
+    val id: kotlin.String,
+
+    /* The talk's catalogue number when it transcribes a talk the caller can see, otherwise the same as `id` */
     @SerialName(value = "catNum")
     val catNum: kotlin.String,
+
+    @Contextual @SerialName(value = "kind")
+    val kind: TranscriptKind,
 
     @SerialName(value = "title")
     val title: kotlin.String,
 
-    /* Transcriber or editor credit */
+    /* The speaker or writer, as the text credits them */
     @SerialName(value = "author")
     val author: kotlin.String?,
+
+    @SerialName(value = "omOnly")
+    val omOnly: kotlin.Boolean,
 
     @Contextual @SerialName(value = "status")
     val status: TranscriptStatus,
@@ -62,7 +83,21 @@ data class Transcript (
 
     /* Plain text with paragraph breaks, or HTML when `format` is `html` */
     @SerialName(value = "content")
-    val content: kotlin.String
+    val content: kotlin.String,
+
+    /* The PDF, for the reader's PDF tool; `null` when there is none */
+    @SerialName(value = "pdfUrl")
+    val pdfUrl: kotlin.String?,
+
+    /* The text on the website, for Share */
+    @SerialName(value = "webUrl")
+    val webUrl: kotlin.String,
+
+    @SerialName(value = "speaker")
+    val speaker: SpeakerRef? = null,
+
+    @SerialName(value = "talk")
+    val talk: ListItem? = null
 
 ) {
 

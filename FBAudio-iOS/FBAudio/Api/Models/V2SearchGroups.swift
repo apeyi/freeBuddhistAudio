@@ -14,14 +14,16 @@ import AnyCodable
 public struct V2SearchGroups: Codable, JSONEncodable, Hashable {
 
     public var talk: [V2SearchHit]
+    public var podcast: [V2SearchHit]
     public var series: [V2SearchHit]
     public var speaker: [V2SearchHit]
     public var place: [V2SearchHit]
     public var collection: [V2SearchHit]
     public var text: [V2SearchHit]
 
-    public init(talk: [V2SearchHit], series: [V2SearchHit], speaker: [V2SearchHit], place: [V2SearchHit], collection: [V2SearchHit], text: [V2SearchHit]) {
+    public init(talk: [V2SearchHit], podcast: [V2SearchHit], series: [V2SearchHit], speaker: [V2SearchHit], place: [V2SearchHit], collection: [V2SearchHit], text: [V2SearchHit]) {
         self.talk = talk
+        self.podcast = podcast
         self.series = series
         self.speaker = speaker
         self.place = place
@@ -31,6 +33,7 @@ public struct V2SearchGroups: Codable, JSONEncodable, Hashable {
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case talk
+        case podcast
         case series
         case speaker
         case place
@@ -43,6 +46,7 @@ public struct V2SearchGroups: Codable, JSONEncodable, Hashable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(talk, forKey: .talk)
+        try container.encode(podcast, forKey: .podcast)
         try container.encode(series, forKey: .series)
         try container.encode(speaker, forKey: .speaker)
         try container.encode(place, forKey: .place)

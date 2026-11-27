@@ -13,7 +13,7 @@ fi
 java -jar "$JAR" validate -i "$SPEC"
 java -jar "$JAR" generate -g swift5 -i "$SPEC" -o "$OUT" \
   --model-name-prefix V2 \
-  --openapi-normalizer FILTER="tag:service|catalogue|search|auth|me" \
+  --openapi-normalizer FILTER="tag:service|catalogue|podcasts|search|auth|me|donations" \
   --additional-properties=projectName=FBAApi,responseAs=AsyncAwait,useSPMFileStructure=true
 DEST="$ROOT/FBAudio-iOS/FBAudio/Api"
 rm -rf "$DEST"; mkdir -p "$DEST"

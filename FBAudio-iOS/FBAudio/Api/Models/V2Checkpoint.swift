@@ -17,12 +17,15 @@ public struct V2Checkpoint: Codable, JSONEncodable, Hashable {
     public var trackId: String
     public var timeSeconds: Int
     public var updatedAt: Date
+    /** When the talk was last finished, or `null` if never. Show the talk as listened when it is set; it is in progress again when `updatedAt` is later.  */
+    public var finishedAt: Date?
 
-    public init(catNum: String, trackId: String, timeSeconds: Int, updatedAt: Date) {
+    public init(catNum: String, trackId: String, timeSeconds: Int, updatedAt: Date, finishedAt: Date?) {
         self.catNum = catNum
         self.trackId = trackId
         self.timeSeconds = timeSeconds
         self.updatedAt = updatedAt
+        self.finishedAt = finishedAt
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
@@ -30,6 +33,7 @@ public struct V2Checkpoint: Codable, JSONEncodable, Hashable {
         case trackId
         case timeSeconds
         case updatedAt
+        case finishedAt
     }
 
     // Encodable protocol methods
@@ -40,6 +44,7 @@ public struct V2Checkpoint: Codable, JSONEncodable, Hashable {
         try container.encode(trackId, forKey: .trackId)
         try container.encode(timeSeconds, forKey: .timeSeconds)
         try container.encode(updatedAt, forKey: .updatedAt)
+        try container.encode(finishedAt, forKey: .finishedAt)
     }
 }
 

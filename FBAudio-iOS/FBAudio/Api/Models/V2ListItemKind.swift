@@ -20,6 +20,8 @@ public enum V2ListItemKind: String, Codable, CaseIterable {
     case year = "year"
     case collection = "collection"
     case genre = "genre"
+    case podcastepisode = "podcastEpisode"
+    case text = "text"
     case unknown = "unknown"
 
     public init(from decoder: Decoder) throws {

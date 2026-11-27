@@ -43,14 +43,14 @@ class V2Catalogue @Inject constructor(
     suspend fun getPage(source: ContentSource, page: Int): ListPage = withContext(Dispatchers.IO) {
         when (source) {
             is ContentSource.ApiCollection -> apiCollection(source, page)
-            is ContentSource.NamedCollection -> catalogue.getCollection(source.slug, page, PAGE).toListPage()
+            is ContentSource.NamedCollection -> catalogue.getCollection(source.slug, page = page, pageSize = PAGE).toListPage()
             is ContentSource.Browse -> browse(source.path, page)
             is ContentSource.Series -> catalogue.getSeries(extractNum(source.path)).toListPage()
         }
     }
 
     private fun apiCollection(source: ContentSource.ApiCollection, page: Int, pageSize: Int = PAGE): ListPage {
-        listKindFor(source.type)?.let { return catalogue.getList(it, page, pageSize).toListPage(source.title) }
+        listKindFor(source.type)?.let { return catalogue.getList(it, page = page, pageSize = pageSize).toListPage(source.title) }
         val index = indexPage(source.type, page, pageSize)
         return index?.toListPage(source.title) ?: ListPage(emptyList(), 0, page, source.title)
     }
@@ -72,12 +72,12 @@ class V2Catalogue @Inject constructor(
                 ?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
                 ?.takeIf { it.isNotBlank() }
         return when {
-            param("s") != null -> catalogue.listSpeakerTalks(param("s")!!, page, PAGE).toListPage()
-            param("p") != null -> catalogue.listPlaceTalks(param("p")!!, page, PAGE).toListPage()
-            param("th") != null -> catalogue.listThemeTalks(param("th")!!, page, PAGE).toListPage()
-            param("genre") != null -> catalogue.listGenreTalks(param("genre")!!, page, PAGE).toListPage()
-            param("lang") != null -> catalogue.listLanguageTalks(param("lang")!!, page, PAGE).toListPage()
-            param("y") != null -> param("y")!!.toIntOrNull()?.let { catalogue.listYearTalks(it, page, PAGE).toListPage() }
+            param("s") != null -> catalogue.listSpeakerTalks(param("s")!!, page = page, pageSize = PAGE).toListPage()
+            param("p") != null -> catalogue.listPlaceTalks(param("p")!!, page = page, pageSize = PAGE).toListPage()
+            param("th") != null -> catalogue.listThemeTalks(param("th")!!, page = page, pageSize = PAGE).toListPage()
+            param("genre") != null -> catalogue.listGenreTalks(param("genre")!!, page = page, pageSize = PAGE).toListPage()
+            param("lang") != null -> catalogue.listLanguageTalks(param("lang")!!, page = page, pageSize = PAGE).toListPage()
+            param("y") != null -> param("y")!!.toIntOrNull()?.let { catalogue.listYearTalks(it, page = page, pageSize = PAGE).toListPage() }
                 ?: ListPage(emptyList(), 0, page)
             param("cat") != null -> apiCollection(ContentSource.ApiCollection(param("cat")!!), page)
             else -> ListPage(emptyList(), 0, page)
@@ -145,7 +145,8 @@ class V2Catalogue @Inject constructor(
             ListItemKind.GENRE -> "/browse?genre=$id"
             ListItemKind.YEAR -> "/browse?y=$id"
             ListItemKind.COLLECTION -> "/collection/$id"
-            ListItemKind.UNKNOWN -> webUrl
+            // Podcast episodes and texts aren't routed in this build: open them on the site.
+            ListItemKind.PODCAST_EPISODE, ListItemKind.TEXT, ListItemKind.UNKNOWN -> webUrl
         }
         return SearchResult(
             catNum = id,

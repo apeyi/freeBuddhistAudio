@@ -14,29 +14,31 @@ import AnyCodable
 public struct V2ListItem: Codable, JSONEncodable, Hashable {
 
     public var kind: V2ListItemKind
-    /** Catalogue number for talks and series; slug for speakers, places, themes, collections and genres; the year as a string for years. */
+    /** Catalogue number for talks and series; slug for speakers, places, themes, collections and genres; the year as a string for years; for a podcast episode, the id `/episodes/{id}` takes; for a `text` (a transcript), the id `/texts/{id}` takes.  */
     public var id: String
     public var title: String
-    /** Speaker for talks and series; for places, the country's English name (e.g. \"Spain\", from the same ISO code as `Place.country`, not the label's local spelling); otherwise `null`. */
+    /** Speaker for talks, series, podcast episodes and texts; for places, the country's English name (e.g. \"Spain\", from the same ISO code as `Place.country`, not the label's local spelling); otherwise `null`. */
     public var subtitle: String?
     public var image: String?
     public var year: Int?
     /** ISO 639-1 for talks; `null` for other kinds. */
     public var language: String?
-    /** Speaker slug for talks and series. */
+    /** Speaker slug for talks, series and texts. */
     public var speaker: String?
     /** Place slug for talks (the `/browse?p=` form, underscores for spaces). */
     public var place: String?
     /** The place's display name, so clients do not have to reverse the slug's underscores. */
     public var placeName: String?
     public var omOnly: Bool
-    /** For speakers, places, years, themes, genres, collections and series. */
+    /** For speakers, places, years, themes, genres and series. For collections, in `/collections` and a collection page's `children`, and `null` in search results and menus.  */
     public var talkCount: Int?
     /** For talks and series; `null` for other kinds. */
     public var hasRemaster: Bool?
+    /** Length of the original recording: for a talk, `Talk.durationSeconds`; for a series, its talks' lengths added up (the talks the caller can see). `null` for other kinds, and when a length is not known.  */
+    public var durationSeconds: Int?
     public var webUrl: String
 
-    public init(kind: V2ListItemKind, id: String, title: String, subtitle: String?, image: String?, year: Int?, language: String?, speaker: String?, place: String?, placeName: String?, omOnly: Bool, talkCount: Int?, hasRemaster: Bool?, webUrl: String) {
+    public init(kind: V2ListItemKind, id: String, title: String, subtitle: String?, image: String?, year: Int?, language: String?, speaker: String?, place: String?, placeName: String?, omOnly: Bool, talkCount: Int?, hasRemaster: Bool?, durationSeconds: Int?, webUrl: String) {
         self.kind = kind
         self.id = id
         self.title = title
@@ -50,6 +52,7 @@ public struct V2ListItem: Codable, JSONEncodable, Hashable {
         self.omOnly = omOnly
         self.talkCount = talkCount
         self.hasRemaster = hasRemaster
+        self.durationSeconds = durationSeconds
         self.webUrl = webUrl
     }
 
@@ -67,6 +70,7 @@ public struct V2ListItem: Codable, JSONEncodable, Hashable {
         case omOnly
         case talkCount
         case hasRemaster
+        case durationSeconds
         case webUrl
     }
 
@@ -87,6 +91,7 @@ public struct V2ListItem: Codable, JSONEncodable, Hashable {
         try container.encode(omOnly, forKey: .omOnly)
         try container.encode(talkCount, forKey: .talkCount)
         try container.encode(hasRemaster, forKey: .hasRemaster)
+        try container.encode(durationSeconds, forKey: .durationSeconds)
         try container.encode(webUrl, forKey: .webUrl)
     }
 }

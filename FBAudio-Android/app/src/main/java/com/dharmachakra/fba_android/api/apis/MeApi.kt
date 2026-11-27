@@ -31,6 +31,7 @@ import com.dharmachakra.fba_android.api.models.ApiError
 import com.dharmachakra.fba_android.api.models.Checkpoint
 import com.dharmachakra.fba_android.api.models.CheckpointUpdate
 import com.dharmachakra.fba_android.api.models.Checkpoints
+import com.dharmachakra.fba_android.api.models.ContinueListeningPage
 import com.dharmachakra.fba_android.api.models.HistoryPage
 import com.dharmachakra.fba_android.api.models.HistoryView
 import com.dharmachakra.fba_android.api.models.ListenRequest
@@ -63,9 +64,77 @@ open class MeApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
     }
 
     /**
+     * DELETE /me/checkpoints
+     * Forget every resume position
+     * For \&quot;Clear listening history\&quot; with the account included: call it alongside &#x60;clearHistory&#x60;, which clears listens but not positions. Finished marks go too. 
+     * @return void
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun clearCheckpoints() : Unit {
+        val localVarResponse = clearCheckpointsWithHttpInfo()
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> Unit
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * DELETE /me/checkpoints
+     * Forget every resume position
+     * For \&quot;Clear listening history\&quot; with the account included: call it alongside &#x60;clearHistory&#x60;, which clears listens but not positions. Finished marks go too. 
+     * @return ApiResponse<Unit?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Throws(IllegalStateException::class, IOException::class)
+    fun clearCheckpointsWithHttpInfo() : ApiResponse<Unit?> {
+        val localVariableConfig = clearCheckpointsRequestConfig()
+
+        return request<Unit, Unit>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation clearCheckpoints
+     *
+     * @return RequestConfig
+     */
+    fun clearCheckpointsRequestConfig() : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.DELETE,
+            path = "/me/checkpoints",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * DELETE /me/history
      * Clear all history
-     * 
+     * Deletes every listen of the signed-in user for good, here and on the website. Saved positions are separate: &#x60;DELETE /me/checkpoints&#x60; clears them. 
      * @return void
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -95,7 +164,7 @@ open class MeApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
     /**
      * DELETE /me/history
      * Clear all history
-     * 
+     * Deletes every listen of the signed-in user for good, here and on the website. Saved positions are separate: &#x60;DELETE /me/checkpoints&#x60; clears them. 
      * @return ApiResponse<Unit?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -123,6 +192,77 @@ open class MeApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
         return RequestConfig(
             method = RequestMethod.DELETE,
             path = "/me/history",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * DELETE /me/checkpoints/{catNum}
+     * Forget one talk&#39;s resume position
+     * The talk then starts from the beginning and is no longer marked finished. To take a talk out of Continue listening but keep it marked as listened, save it with &#x60;finished: true&#x60; instead. 
+     * @param catNum Catalogue number
+     * @return void
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun deleteCheckpoint(catNum: kotlin.String) : Unit {
+        val localVarResponse = deleteCheckpointWithHttpInfo(catNum = catNum)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> Unit
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * DELETE /me/checkpoints/{catNum}
+     * Forget one talk&#39;s resume position
+     * The talk then starts from the beginning and is no longer marked finished. To take a talk out of Continue listening but keep it marked as listened, save it with &#x60;finished: true&#x60; instead. 
+     * @param catNum Catalogue number
+     * @return ApiResponse<Unit?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Throws(IllegalStateException::class, IOException::class)
+    fun deleteCheckpointWithHttpInfo(catNum: kotlin.String) : ApiResponse<Unit?> {
+        val localVariableConfig = deleteCheckpointRequestConfig(catNum = catNum)
+
+        return request<Unit, Unit>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation deleteCheckpoint
+     *
+     * @param catNum Catalogue number
+     * @return RequestConfig
+     */
+    fun deleteCheckpointRequestConfig(catNum: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.DELETE,
+            path = "/me/checkpoints/{catNum}".replace("{"+"catNum"+"}", encodeURIComponent(catNum.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -343,6 +483,90 @@ open class MeApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/me/checkpoints",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /me/continue-listening
+     * Talks in progress, for Continue listening
+     * Every talk with a saved position that is still in progress, most recently played first. A talk is in progress when its position was saved in the last 90 days and after it was last finished (&#x60;checkpoint.finishedAt&#x60; is &#x60;null&#x60; or earlier than &#x60;checkpoint.updatedAt&#x60;). So a talk leaves the list when it is finished or marked finished (&#x60;saveCheckpoint&#x60; with &#x60;finished: true&#x60;), or 90 days after its last play, and comes back if it is played again. Talks the user can no longer see are left out, so a page can hold fewer items than &#x60;pageSize&#x60;. The carousel asks for &#x60;pageSize&#x3D;10&#x60;. 
+     * @param page  (optional, default to 1)
+     * @param pageSize  (optional, default to 24)
+     * @return ContinueListeningPage
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getContinueListening(page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : ContinueListeningPage {
+        val localVarResponse = getContinueListeningWithHttpInfo(page = page, pageSize = pageSize)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as ContinueListeningPage
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /me/continue-listening
+     * Talks in progress, for Continue listening
+     * Every talk with a saved position that is still in progress, most recently played first. A talk is in progress when its position was saved in the last 90 days and after it was last finished (&#x60;checkpoint.finishedAt&#x60; is &#x60;null&#x60; or earlier than &#x60;checkpoint.updatedAt&#x60;). So a talk leaves the list when it is finished or marked finished (&#x60;saveCheckpoint&#x60; with &#x60;finished: true&#x60;), or 90 days after its last play, and comes back if it is played again. Talks the user can no longer see are left out, so a page can hold fewer items than &#x60;pageSize&#x60;. The carousel asks for &#x60;pageSize&#x3D;10&#x60;. 
+     * @param page  (optional, default to 1)
+     * @param pageSize  (optional, default to 24)
+     * @return ApiResponse<ContinueListeningPage?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getContinueListeningWithHttpInfo(page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<ContinueListeningPage?> {
+        val localVariableConfig = getContinueListeningRequestConfig(page = page, pageSize = pageSize)
+
+        return request<Unit, ContinueListeningPage>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getContinueListening
+     *
+     * @param page  (optional, default to 1)
+     * @param pageSize  (optional, default to 24)
+     * @return RequestConfig
+     */
+    fun getContinueListeningRequestConfig(page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (page != null) {
+                    put("page", listOf(page.toString()))
+                }
+                if (pageSize != null) {
+                    put("pageSize", listOf(pageSize.toString()))
+                }
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/me/continue-listening",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -585,7 +809,7 @@ open class MeApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
     /**
      * PUT /me/checkpoints/{catNum}
      * Save a resume position
-     * The server keeps whichever of the stored and submitted positions is newer by &#x60;updatedAt&#x60; / &#x60;clientUpdatedAt&#x60;, and returns the winner. &#x60;clientUpdatedAt&#x60; is first clamped to the server&#39;s own clock plus a small skew allowance, so a device with a wrong clock cannot freeze the position against all later saves. 
+     * The server keeps whichever of the stored and submitted positions is newer by &#x60;updatedAt&#x60; / &#x60;clientUpdatedAt&#x60;, and returns the winner. &#x60;clientUpdatedAt&#x60; is first clamped to the server&#39;s own clock plus a small skew allowance, so a device with a wrong clock cannot freeze the position against all later saves. With &#x60;finished: true&#x60; the talk is also marked finished at &#x60;clientUpdatedAt&#x60; (the Continue listening swipe action, or the end of the last track). &#x60;finishedAt&#x60; only ever moves forward: a finished talk stays finished even if an older save arrives later, and playing it again (a newer save without &#x60;finished&#x60;) puts it back in progress without clearing &#x60;finishedAt&#x60;. 
      * @param catNum Catalogue number
      * @param checkpointUpdate 
      * @return Checkpoint
@@ -618,7 +842,7 @@ open class MeApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
     /**
      * PUT /me/checkpoints/{catNum}
      * Save a resume position
-     * The server keeps whichever of the stored and submitted positions is newer by &#x60;updatedAt&#x60; / &#x60;clientUpdatedAt&#x60;, and returns the winner. &#x60;clientUpdatedAt&#x60; is first clamped to the server&#39;s own clock plus a small skew allowance, so a device with a wrong clock cannot freeze the position against all later saves. 
+     * The server keeps whichever of the stored and submitted positions is newer by &#x60;updatedAt&#x60; / &#x60;clientUpdatedAt&#x60;, and returns the winner. &#x60;clientUpdatedAt&#x60; is first clamped to the server&#39;s own clock plus a small skew allowance, so a device with a wrong clock cannot freeze the position against all later saves. With &#x60;finished: true&#x60; the talk is also marked finished at &#x60;clientUpdatedAt&#x60; (the Continue listening swipe action, or the end of the last track). &#x60;finishedAt&#x60; only ever moves forward: a finished talk stays finished even if an older save arrives later, and playing it again (a newer save without &#x60;finished&#x60;) puts it back in progress without clearing &#x60;finishedAt&#x60;. 
      * @param catNum Catalogue number
      * @param checkpointUpdate 
      * @return ApiResponse<Checkpoint?>

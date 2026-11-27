@@ -14,7 +14,7 @@ import AnyCodable
 public struct V2SearchHit: Codable, JSONEncodable, Hashable {
 
     public var item: V2ListItem
-    /** For `text` hits, the matching passage with `<mark>` around the match. `null` for every other kind, and for `text` until transcript search is enabled.  */
+    /** For `text` hits, a short plain-text passage around the first match (about 250 characters, with `…` where it is cut), HTML-escaped, with `<mark>` around each match. The opening of the text when the match is only in the title, or only an accented or partial spelling. `null` for every other kind.  */
     public var excerptHtml: String?
 
     public init(item: V2ListItem, excerptHtml: String?) {

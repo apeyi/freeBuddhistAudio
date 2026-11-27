@@ -23,6 +23,7 @@
 
 package com.dharmachakra.fba_android.api.models
 
+import com.dharmachakra.fba_android.api.models.DonationSettings
 import com.dharmachakra.fba_android.api.models.Features
 import com.dharmachakra.fba_android.api.models.Language
 import com.dharmachakra.fba_android.api.models.MinAppVersion
@@ -39,6 +40,7 @@ import kotlinx.serialization.Contextual
  * @param features 
  * @param languages 
  * @param mediaCdn Origin that serves audio and images
+ * @param donations 
  */
 @Serializable
 
@@ -58,7 +60,10 @@ data class Meta (
 
     /* Origin that serves audio and images */
     @SerialName(value = "mediaCdn")
-    val mediaCdn: kotlin.String
+    val mediaCdn: kotlin.String,
+
+    @SerialName(value = "donations")
+    val donations: DonationSettings? = null
 
 ) {
 

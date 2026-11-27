@@ -13,6 +13,46 @@ import AnyCodable
 open class MeAPI {
 
     /**
+     Forget every resume position
+     
+     - returns: Void
+     */
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    open class func clearCheckpoints() async throws {
+        return try await clearCheckpointsWithRequestBuilder().execute().body
+    }
+
+    /**
+     Forget every resume position
+     - DELETE /me/checkpoints
+     - For \"Clear listening history\" with the account included: call it alongside `clearHistory`, which clears listens but not positions. Finished marks go too. 
+     - API Key:
+       - type: apiKey X-FBA-Client (HEADER)
+       - name: clientKey
+     - Bearer Token:
+       - type: http
+       - name: bearer
+     - returns: RequestBuilder<Void> 
+     */
+    open class func clearCheckpointsWithRequestBuilder() -> RequestBuilder<Void> {
+        let localVariablePath = "/me/checkpoints"
+        let localVariableURLString = FBAApiAPI.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<Void>.Type = FBAApiAPI.requestBuilderFactory.getNonDecodableBuilder()
+
+        return localVariableRequestBuilder.init(method: "DELETE", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
      Clear all history
      
      - returns: Void
@@ -25,6 +65,7 @@ open class MeAPI {
     /**
      Clear all history
      - DELETE /me/history
+     - Deletes every listen of the signed-in user for good, here and on the website. Saved positions are separate: `DELETE /me/checkpoints` clears them. 
      - API Key:
        - type: apiKey X-FBA-Client (HEADER)
        - name: clientKey
@@ -35,6 +76,51 @@ open class MeAPI {
      */
     open class func clearHistoryWithRequestBuilder() -> RequestBuilder<Void> {
         let localVariablePath = "/me/history"
+        let localVariableURLString = FBAApiAPI.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<Void>.Type = FBAApiAPI.requestBuilderFactory.getNonDecodableBuilder()
+
+        return localVariableRequestBuilder.init(method: "DELETE", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
+     Forget one talk's resume position
+     
+     - parameter catNum: (path) Catalogue number 
+     - returns: Void
+     */
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    open class func deleteCheckpoint(catNum: String) async throws {
+        return try await deleteCheckpointWithRequestBuilder(catNum: catNum).execute().body
+    }
+
+    /**
+     Forget one talk's resume position
+     - DELETE /me/checkpoints/{catNum}
+     - The talk then starts from the beginning and is no longer marked finished. To take a talk out of Continue listening but keep it marked as listened, save it with `finished: true` instead. 
+     - API Key:
+       - type: apiKey X-FBA-Client (HEADER)
+       - name: clientKey
+     - Bearer Token:
+       - type: http
+       - name: bearer
+     - parameter catNum: (path) Catalogue number 
+     - returns: RequestBuilder<Void> 
+     */
+    open class func deleteCheckpointWithRequestBuilder(catNum: String) -> RequestBuilder<Void> {
+        var localVariablePath = "/me/checkpoints/{catNum}"
+        let catNumPreEscape = "\(APIHelper.mapValueToPathItem(catNum))"
+        let catNumPostEscape = catNumPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{catNum}", with: catNumPostEscape, options: .literal, range: nil)
         let localVariableURLString = FBAApiAPI.basePath + localVariablePath
         let localVariableParameters: [String: Any]? = nil
 
@@ -185,6 +271,55 @@ open class MeAPI {
     }
 
     /**
+     Talks in progress, for Continue listening
+     
+     - parameter page: (query)  (optional, default to 1)
+     - parameter pageSize: (query)  (optional, default to 24)
+     - returns: V2ContinueListeningPage
+     */
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    open class func getContinueListening(page: Int? = nil, pageSize: Int? = nil) async throws -> V2ContinueListeningPage {
+        return try await getContinueListeningWithRequestBuilder(page: page, pageSize: pageSize).execute().body
+    }
+
+    /**
+     Talks in progress, for Continue listening
+     - GET /me/continue-listening
+     - Every talk with a saved position that is still in progress, most recently played first. A talk is in progress when its position was saved in the last 90 days and after it was last finished (`checkpoint.finishedAt` is `null` or earlier than `checkpoint.updatedAt`). So a talk leaves the list when it is finished or marked finished (`saveCheckpoint` with `finished: true`), or 90 days after its last play, and comes back if it is played again. Talks the user can no longer see are left out, so a page can hold fewer items than `pageSize`. The carousel asks for `pageSize=10`. 
+     - API Key:
+       - type: apiKey X-FBA-Client (HEADER)
+       - name: clientKey
+     - Bearer Token:
+       - type: http
+       - name: bearer
+     - parameter page: (query)  (optional, default to 1)
+     - parameter pageSize: (query)  (optional, default to 24)
+     - returns: RequestBuilder<V2ContinueListeningPage> 
+     */
+    open class func getContinueListeningWithRequestBuilder(page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2ContinueListeningPage> {
+        let localVariablePath = "/me/continue-listening"
+        let localVariableURLString = FBAApiAPI.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        let localVariableQueryParameters: [String: (wrappedValue: Any?, isExplode: Bool)] = [
+            "page": (wrappedValue: page?.encodeToJSON(), isExplode: true),
+            "pageSize": (wrappedValue: pageSize?.encodeToJSON(), isExplode: true),
+        ]
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems(localVariableQueryParameters)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<V2ContinueListeningPage>.Type = FBAApiAPI.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
      The signed-in user
      
      - returns: V2Me
@@ -330,7 +465,7 @@ open class MeAPI {
     /**
      Save a resume position
      - PUT /me/checkpoints/{catNum}
-     - The server keeps whichever of the stored and submitted positions is newer by `updatedAt` / `clientUpdatedAt`, and returns the winner. `clientUpdatedAt` is first clamped to the server's own clock plus a small skew allowance, so a device with a wrong clock cannot freeze the position against all later saves. 
+     - The server keeps whichever of the stored and submitted positions is newer by `updatedAt` / `clientUpdatedAt`, and returns the winner. `clientUpdatedAt` is first clamped to the server's own clock plus a small skew allowance, so a device with a wrong clock cannot freeze the position against all later saves. With `finished: true` the talk is also marked finished at `clientUpdatedAt` (the Continue listening swipe action, or the end of the last track). `finishedAt` only ever moves forward: a finished talk stays finished even if an older save arrives later, and playing it again (a newer save without `finished`) puts it back in progress without clearing `finishedAt`. 
      - API Key:
        - type: apiKey X-FBA-Client (HEADER)
        - name: clientKey

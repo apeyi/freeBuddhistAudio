@@ -16,15 +16,18 @@ public struct V2Speaker: Codable, JSONEncodable, Hashable {
     public var slug: String
     public var image: String?
     public var talkCount: Int
+    /** How many series `/speakers/{slug}/series` lists */
+    public var seriesCount: Int
     /** ISO 639-1 codes this speaker has talks in */
     public var languages: [String]
     public var webUrl: String
 
-    public init(name: String, slug: String, image: String?, talkCount: Int, languages: [String], webUrl: String) {
+    public init(name: String, slug: String, image: String?, talkCount: Int, seriesCount: Int, languages: [String], webUrl: String) {
         self.name = name
         self.slug = slug
         self.image = image
         self.talkCount = talkCount
+        self.seriesCount = seriesCount
         self.languages = languages
         self.webUrl = webUrl
     }
@@ -34,6 +37,7 @@ public struct V2Speaker: Codable, JSONEncodable, Hashable {
         case slug
         case image
         case talkCount
+        case seriesCount
         case languages
         case webUrl
     }
@@ -46,6 +50,7 @@ public struct V2Speaker: Codable, JSONEncodable, Hashable {
         try container.encode(slug, forKey: .slug)
         try container.encode(image, forKey: .image)
         try container.encode(talkCount, forKey: .talkCount)
+        try container.encode(seriesCount, forKey: .seriesCount)
         try container.encode(languages, forKey: .languages)
         try container.encode(webUrl, forKey: .webUrl)
     }

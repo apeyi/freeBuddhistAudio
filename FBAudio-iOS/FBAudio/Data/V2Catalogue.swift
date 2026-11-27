@@ -136,7 +136,8 @@ enum V2Catalogue {
         case .genre: path = "/browse?genre=\(i.id)"
         case .year: path = "/browse?y=\(i.id)"
         case .collection: path = "/collection/\(i.id)"
-        case .unknown: path = i.webUrl
+        // Podcast episodes and texts aren't routed in this build: open them on the site.
+        case .podcastepisode, .text, .unknown: path = i.webUrl
         }
         return SearchResult(catNum: i.id, title: i.title, speaker: i.subtitle ?? "", imageUrl: i.image ?? "",
                             path: path, year: i.year ?? 0, centre: i.placeName ?? "", omOnly: i.omOnly)

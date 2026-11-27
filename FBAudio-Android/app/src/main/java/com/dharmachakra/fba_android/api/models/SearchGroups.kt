@@ -33,6 +33,7 @@ import kotlinx.serialization.Contextual
  * Up to five hits per kind.
  *
  * @param talk 
+ * @param podcast 
  * @param series 
  * @param speaker 
  * @param place 
@@ -45,6 +46,9 @@ data class SearchGroups (
 
     @SerialName(value = "talk")
     val talk: kotlin.collections.List<SearchHit>,
+
+    @SerialName(value = "podcast")
+    val podcast: kotlin.collections.List<SearchHit>,
 
     @SerialName(value = "series")
     val series: kotlin.collections.List<SearchHit>,

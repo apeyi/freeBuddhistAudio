@@ -16,7 +16,7 @@ fi
 java -jar "$JAR" validate -i "$SPEC"
 java -jar "$JAR" generate -g kotlin -i "$SPEC" -o "$OUT" \
   --package-name "$PKG" \
-  --openapi-normalizer FILTER="tag:service|catalogue|search|auth|me" \
+  --openapi-normalizer FILTER="tag:service|catalogue|podcasts|search|auth|me|donations" \
   --additional-properties=serializationLibrary=kotlinx_serialization,library=jvm-okhttp4,enumPropertyNaming=UPPERCASE
 DEST="$ROOT/FBAudio-Android/app/src/main/java/com/dharmachakra/fba_android/api"
 rm -rf "$DEST"; mkdir -p "$DEST"

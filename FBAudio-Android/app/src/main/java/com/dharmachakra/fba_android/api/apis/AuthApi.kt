@@ -129,7 +129,7 @@ open class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
     /**
      * POST /auth/token
      * Exchange an authorization code, or refresh
-     * RFC 6749 token endpoint. &#x60;grant_type&#x3D;authorization_code&#x60; requires &#x60;code&#x60;, &#x60;code_verifier&#x60; and &#x60;redirect_uri&#x60;; &#x60;grant_type&#x3D;refresh_token&#x60; requires &#x60;refresh_token&#x60;. Refresh tokens rotate on every use; reuse of a rotated refresh token revokes the whole token family. &#x60;client_id&#x60; is accepted for RFC compliance but the &#x60;X-FBA-Client&#x60; header is authoritative. 
+     * RFC 6749 token endpoint. &#x60;grant_type&#x3D;authorization_code&#x60; requires &#x60;code&#x60;, &#x60;code_verifier&#x60; and &#x60;redirect_uri&#x60;; &#x60;grant_type&#x3D;refresh_token&#x60; requires &#x60;refresh_token&#x60;. Refresh tokens rotate on every use; reuse of a rotated refresh token revokes the whole token family. &#x60;client_id&#x60; is accepted for RFC compliance but the &#x60;X-FBA-Client&#x60; header is authoritative.  Tokens are bound to the app they were issued to. An access token lasts 30 days (&#x60;expires_in&#x60;); a refresh token lasts a year from its last use. Refreshing with the same refresh token again within 30 seconds (parallel requests that all found the access token expired) returns another pair; doing it later counts as reuse and signs that device out. Serialising refreshes is still better. 
      * @param grantType 
      * @param code With &#x60;authorization_code&#x60; (optional)
      * @param codeVerifier With &#x60;authorization_code&#x60;; the PKCE verifier (optional)
@@ -167,7 +167,7 @@ open class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
     /**
      * POST /auth/token
      * Exchange an authorization code, or refresh
-     * RFC 6749 token endpoint. &#x60;grant_type&#x3D;authorization_code&#x60; requires &#x60;code&#x60;, &#x60;code_verifier&#x60; and &#x60;redirect_uri&#x60;; &#x60;grant_type&#x3D;refresh_token&#x60; requires &#x60;refresh_token&#x60;. Refresh tokens rotate on every use; reuse of a rotated refresh token revokes the whole token family. &#x60;client_id&#x60; is accepted for RFC compliance but the &#x60;X-FBA-Client&#x60; header is authoritative. 
+     * RFC 6749 token endpoint. &#x60;grant_type&#x3D;authorization_code&#x60; requires &#x60;code&#x60;, &#x60;code_verifier&#x60; and &#x60;redirect_uri&#x60;; &#x60;grant_type&#x3D;refresh_token&#x60; requires &#x60;refresh_token&#x60;. Refresh tokens rotate on every use; reuse of a rotated refresh token revokes the whole token family. &#x60;client_id&#x60; is accepted for RFC compliance but the &#x60;X-FBA-Client&#x60; header is authoritative.  Tokens are bound to the app they were issued to. An access token lasts 30 days (&#x60;expires_in&#x60;); a refresh token lasts a year from its last use. Refreshing with the same refresh token again within 30 seconds (parallel requests that all found the access token expired) returns another pair; doing it later counts as reuse and signs that device out. Serialising refreshes is still better. 
      * @param grantType 
      * @param code With &#x60;authorization_code&#x60; (optional)
      * @param codeVerifier With &#x60;authorization_code&#x60;; the PKCE verifier (optional)

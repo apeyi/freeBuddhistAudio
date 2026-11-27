@@ -31,23 +31,29 @@ import kotlinx.serialization.Contextual
 /**
  * 
  *
- * @param trackId 
+ * @param trackId One of the talk's `tracks[].id`
  * @param timeSeconds 
- * @param clientUpdatedAt When the device recorded this position; compared with the stored `updatedAt`. The server clamps it to its own clock plus a small skew allowance before comparing, so a device with a wrong clock cannot pin a resume position into the future and block every later save. 
+ * @param clientUpdatedAt When the device recorded this position; compared with the stored `updatedAt`. The server clamps it to its own clock plus a small skew allowance before comparing, so a device with a wrong clock cannot pin a resume position into the future and block every later save. A time before 2020 (a reset clock) counts as now. 
+ * @param finished Also mark the talk finished at `clientUpdatedAt`. Leaving it out (or `false`) never clears an earlier finish. 
  */
 @Serializable
 
 data class CheckpointUpdate (
 
+    /* One of the talk's `tracks[].id` */
     @SerialName(value = "trackId")
     val trackId: kotlin.String,
 
     @SerialName(value = "timeSeconds")
     val timeSeconds: kotlin.Int,
 
-    /* When the device recorded this position; compared with the stored `updatedAt`. The server clamps it to its own clock plus a small skew allowance before comparing, so a device with a wrong clock cannot pin a resume position into the future and block every later save.  */
+    /* When the device recorded this position; compared with the stored `updatedAt`. The server clamps it to its own clock plus a small skew allowance before comparing, so a device with a wrong clock cannot pin a resume position into the future and block every later save. A time before 2020 (a reset clock) counts as now.  */
     @Contextual @SerialName(value = "clientUpdatedAt")
-    val clientUpdatedAt: java.time.OffsetDateTime
+    val clientUpdatedAt: java.time.OffsetDateTime,
+
+    /* Also mark the talk finished at `clientUpdatedAt`. Leaving it out (or `false`) never clears an earlier finish.  */
+    @SerialName(value = "finished")
+    val finished: kotlin.Boolean? = false
 
 ) {
 

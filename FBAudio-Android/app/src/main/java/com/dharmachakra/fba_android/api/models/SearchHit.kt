@@ -33,7 +33,7 @@ import kotlinx.serialization.Contextual
  * One search result. The wrapper exists so a transcript hit can say where it matched; without it, enabling `features.textSearch` later would change `ListItem` and force both generated clients to be re-shipped. 
  *
  * @param item 
- * @param excerptHtml For `text` hits, the matching passage with `<mark>` around the match. `null` for every other kind, and for `text` until transcript search is enabled. 
+ * @param excerptHtml For `text` hits, a short plain-text passage around the first match (about 250 characters, with `…` where it is cut), HTML-escaped, with `<mark>` around each match. The opening of the text when the match is only in the title, or only an accented or partial spelling. `null` for every other kind. 
  */
 @Serializable
 
@@ -42,7 +42,7 @@ data class SearchHit (
     @SerialName(value = "item")
     val item: ListItem,
 
-    /* For `text` hits, the matching passage with `<mark>` around the match. `null` for every other kind, and for `text` until transcript search is enabled.  */
+    /* For `text` hits, a short plain-text passage around the first match (about 250 characters, with `…` where it is cut), HTML-escaped, with `<mark>` around each match. The opening of the text when the match is only in the title, or only an accented or partial spelling. `null` for every other kind.  */
     @SerialName(value = "excerptHtml")
     val excerptHtml: kotlin.String?
 

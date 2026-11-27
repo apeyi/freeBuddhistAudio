@@ -17,17 +17,21 @@ public struct V2Features: Codable, JSONEncodable, Hashable {
     /** Subscriptions exist and `/me` carries membership */
     public var membership: Bool
     public var playlists: Bool
+    /** `POST /donations` is live; `Meta.donations` then says to whom */
+    public var donations: Bool
 
-    public init(textSearch: Bool, membership: Bool, playlists: Bool) {
+    public init(textSearch: Bool, membership: Bool, playlists: Bool, donations: Bool) {
         self.textSearch = textSearch
         self.membership = membership
         self.playlists = playlists
+        self.donations = donations
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case textSearch
         case membership
         case playlists
+        case donations
     }
 
     // Encodable protocol methods
@@ -37,6 +41,7 @@ public struct V2Features: Codable, JSONEncodable, Hashable {
         try container.encode(textSearch, forKey: .textSearch)
         try container.encode(membership, forKey: .membership)
         try container.encode(playlists, forKey: .playlists)
+        try container.encode(donations, forKey: .donations)
     }
 }
 
