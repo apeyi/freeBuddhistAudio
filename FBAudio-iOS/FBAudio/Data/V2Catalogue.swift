@@ -3,8 +3,8 @@ import Foundation
 /// Reads the website catalogue from `/api/v2` via the generated client and maps
 /// the v2 models back onto the app's domain shapes (`ListPage`, `SearchResult`,
 /// `MenuNode`, `DigitalLegacy`), so the screens and `ContentSource` routing are
-/// unchanged — only the data source moved off the HTML scraper. Anonymous only;
-/// talk detail / account data stay on the cookie path until the v2 auth ships.
+/// unchanged. Requests carry the bearer token when signed in, so Order members get
+/// Order-only content and each talk carries the account's saved position.
 enum V2Catalogue {
     private static let PAGE = ListPage.pageSize
     private static let INDEX_PAGE = 1000
@@ -100,9 +100,31 @@ enum V2Catalogue {
         var out: [String: String] = [:]
         for item in (try await indexPage(type, page: 1, pageSize: INDEX_PAGE)?.items ?? []) {
             let r = toSearchResult(item)
-            if !r.imageUrl.isEmpty { out[FBAScraper.normalizeBrowsePath(r.path)] = r.imageUrl }
+            if !r.imageUrl.isEmpty { out[V2TalkMapper.normalizeBrowsePath(r.path)] = r.imageUrl }
         }
         return out
+    }
+
+    // MARK: - talk + transcript
+
+    /// A talk with its chapters; nil when FBA has no such talk. Throws `OrderOnlyError` on Order-only talks.
+    static func getTalk(_ catNum: String) async throws -> Talk? {
+        do {
+            return V2TalkMapper.toDomain(try await CatalogueAPI.getTalk(catNum: catNum))
+        } catch ErrorResponse.error(404, _, _, _) {
+            return nil
+        } catch ErrorResponse.error(403, _, _, _) {
+            throw OrderOnlyError()
+        }
+    }
+
+    /// A talk's transcript as plain text with paragraph breaks.
+    static func getTranscriptText(_ catNum: String) async throws -> String {
+        do {
+            return try await CatalogueAPI.getTranscript(catNum: catNum, format: .text).content
+        } catch ErrorResponse.error(403, _, _, _) {
+            throw OrderOnlyError()
+        }
     }
 
     // MARK: - search

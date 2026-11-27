@@ -26,7 +26,7 @@ struct AccountView: View {
                             .font(.system(size: 80))
                             .foregroundStyle(.secondary)
                     }
-                    Text(auth.state.username.isEmpty ? "Logged in" : auth.state.username)
+                    Text(auth.state.username.isEmpty ? "Signed in" : auth.state.username)
                         .font(.title2).multilineTextAlignment(.center)
                     if !auth.state.email.isEmpty {
                         Text(auth.state.email)
@@ -56,7 +56,7 @@ struct AccountView: View {
                 Button(role: .destructive) {
                     Task { await auth.logout(); dismiss() }
                 } label: {
-                    Label("Log out", systemImage: "rectangle.portrait.and.arrow.right")
+                    Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
                 }
             }
         }

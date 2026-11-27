@@ -7,7 +7,6 @@ import Foundation
 final class ContentRepository {
     static let shared = ContentRepository()
 
-    private let scraper = FBAScraper()
     private let cache = ContentCache()
     private var menuMemo: [MenuNode]?
     private var pageMemo: [String: ListPage] = [:]
@@ -142,7 +141,7 @@ final class ContentRepository {
     /// `centre` temporarily carries the curated label for index entries.
     private func nameEntries(type: String, section: String) async -> [SearchResult] {
         var byPath: [String: SearchResult] = [:]
-        for item in await getIndexEntries(type) { byPath[FBAScraper.normalizeBrowsePath(item.path)] = item }
+        for item in await getIndexEntries(type) { byPath[V2TalkMapper.normalizeBrowsePath(item.path)] = item }
         let menu = (try? await getMenu()) ?? []
         func visit(_ node: MenuNode) {
             var path: String?
@@ -152,7 +151,7 @@ final class ContentRepository {
             default: path = nil
             }
             if let path {
-                let key = FBAScraper.normalizeBrowsePath(path)
+                let key = V2TalkMapper.normalizeBrowsePath(path)
                 let label = capitalizedFirst(node.label)
                 if let existing = byPath[key] {
                     if existing.title.caseInsensitiveCompare(label) != .orderedSame {
@@ -222,6 +221,13 @@ final class ContentRepository {
 
     /// Drop in-memory page copies (e.g. after the language setting changes).
     func invalidateMemo() { pageMemo.removeAll() }
+
+    /// Signed in or out: what FBA returns has changed (Order-only content), so forget every cached copy.
+    func onSessionChanged() async {
+        menuMemo = nil
+        pageMemo.removeAll()
+        await cache.clear()
+    }
 }
 
 /// Small on-disk JSON cache with a TTL; stale entries are still readable.
@@ -245,6 +251,12 @@ actor ContentCache {
     func put<T: Codable>(_ key: String, _ value: T) {
         if let data = try? JSONEncoder().encode(Envelope(savedAt: Date(), value: value)) {
             try? data.write(to: file(key), options: .atomic)
+        }
+    }
+
+    func clear() {
+        for f in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] {
+            try? FileManager.default.removeItem(at: f)
         }
     }
 

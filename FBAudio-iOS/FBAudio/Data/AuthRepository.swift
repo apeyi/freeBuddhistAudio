@@ -11,184 +11,107 @@ struct AuthState: Equatable {
     var checking = false
 }
 
-/// Login with the existing FBA (Triratna single sign-on) account. `SsoLogin`
-/// runs the website's sign-on natively; the resulting session cookies are
-/// stored and installed into FbaSession's private cookie storage so website
-/// requests (scraper, history) carry them — and nothing else does.
-///
-/// To be replaced by a token-based login when the FBA API provides one.
+/// Where a browser sign-in has got to, for the sign-in screen.
+enum SignInStatus: Equatable {
+    case idle
+    /// The browser sheet is up, or the code is being swapped for tokens.
+    case inProgress
+    case failed(String)
+}
+
+/// The listener's FBA account. Signing in happens in the system browser (`V2Auth`);
+/// the app only ever holds tokens (`TokenStore`), never the password. The profile
+/// from `/me` is remembered so the account still shows offline.
+/// Mirrors Android's `AuthRepository`.
 @MainActor
 final class AuthRepository: ObservableObject {
     static let shared = AuthRepository()
 
-    static let host = "www.freebuddhistaudio.com"
-    static let loginURL = URL(string: "https://www.freebuddhistaudio.com/sso/?login=true&returnTo=https://www.freebuddhistaudio.com/")!
-    static let logoutURL = URL(string: "https://www.freebuddhistaudio.com/user/logout")!
-    private static let myDetailsURL = URL(string: "https://www.freebuddhistaudio.com/api/v1/my-details")!
-    static let sessionCookies: Set<String> = ["PHPSESSID", "SimpleSAMLAuthToken", "fba"]
+    /// Triratna's account pages (opened in the browser).
+    static let forgotDetailsURL = URL(string: "https://thebuddhistcentre.com/user/password")!
 
     @Published private(set) var state = AuthState()
+    @Published private(set) var signInStatus: SignInStatus = .idle
     var isLoggedIn: Bool { state.loggedIn }
 
     private let defaults = UserDefaults.standard
-    private let loggedInKey = "fba_session_logged_in"
-    private let cookiesKey = "fba_session_cookies"
-    private let usernameKey = "fba_session_username"
-    private let scraper = FBAScraper()
+    private let tokens = TokenStore.shared
+    private enum Key {
+        static let name = "auth_profile_name", email = "auth_profile_email"
+        static let avatar = "auth_profile_avatar", order = "auth_profile_order"
+    }
 
     init() {
-        let loggedIn = defaults.bool(forKey: loggedInKey)
-        state = AuthState(loggedIn: loggedIn, checking: loggedIn)
-        if loggedIn {
-            installStoredCookies()
-            FbaSession.shared.isLoggedIn = true
-            Task { await refresh() }
+        state = storedState(checking: tokens.isLoggedIn)
+        // The refresh token was refused (expired, or revoked elsewhere): the session is over.
+        tokens.onSignedOut = { Task { @MainActor in AuthRepository.shared.forgetLocally() } }
+        if tokens.isLoggedIn { Task { await refresh() } }
+    }
+
+    /// Opens the browser to sign in, then loads the account. The outcome is in `signInStatus`.
+    func signIn() async {
+        guard signInStatus != .inProgress else { return }
+        guard V2Auth.isSupported else {
+            signInStatus = .failed("Signing in needs iOS 17.4 or later. You can update in Settings, General, Software Update.")
+            return
+        }
+        signInStatus = .inProgress
+        switch await V2Auth.shared.signIn() {
+        case .ok:
+            state = AuthState(loggedIn: true, checking: true)
+            await refresh()
+            await ContentRepository.shared.onSessionChanged()
+            signInStatus = .idle
+        case .cancelled:
+            signInStatus = .idle
+        case .network:
+            signInStatus = .failed("Couldn't finish signing in. Check your connection and try again.")
+        case .rejected:
+            signInStatus = .failed("Couldn't finish signing in. Please try again.")
         }
     }
 
-    /// The login is complete once the SAML token and the site session are both present.
-    nonisolated static func isCompleteSession(_ cookies: [String: String]) -> Bool {
-        cookies["SimpleSAMLAuthToken"] != nil && cookies["fba"] != nil && cookies["PHPSESSID"] != nil
-    }
-
-    /// Log in with the Triratna username (not the email) and password through the
-    /// single sign-on, natively. Returns nil on success or a user-facing message.
-    func login(username: String, password: String) async -> String? {
-        let user = username.trimmingCharacters(in: .whitespaces)
-        guard !user.isEmpty, !password.isEmpty else { return "Enter your username and password." }
-        switch await SsoLogin().login(username: user, password: password) {
-        case .success(let cookies):
-            defaults.set(user, forKey: usernameKey)
-            return await installSession(cookies) ? nil : "Couldn't complete the login. Please try again."
-        case .invalidCredentials:
-            return "Username or password not recognised. Use your Triratna username, not your email address."
-        case .failure:
-            return "Couldn't reach the login service. Check your connection and try again."
-        }
-    }
-
-    /// Install a complete FBA session (from the sign-on), verify it and load the user header.
-    func installSession(_ cookies: [String: String]) async -> Bool {
-        guard Self.isCompleteSession(cookies) else { return false }
-        let session = cookies.filter { Self.sessionCookies.contains($0.key) }
-        defaults.set(session, forKey: cookiesKey)
-        defaults.set(true, forKey: loggedInKey)
-        installStoredCookies()
-        FbaSession.shared.isLoggedIn = true
-        state = AuthState(loggedIn: true, checking: true)
-        return await refresh()
-    }
-
-    /// Re-check the stored session with the site and refresh the user header.
-    /// A session the site no longer accepts logs the user out.
+    /// Re-check the session with FBA and refresh the profile (Order membership is as
+    /// of the last sign-in). Without a connection the remembered profile is kept.
     @discardableResult
     func refresh() async -> Bool {
-        guard defaults.bool(forKey: loggedInKey) else {
+        guard tokens.isLoggedIn else {
             state = AuthState()
             return false
         }
+        state.loggedIn = true
         state.checking = true
-        do {
-            let details = try await fetchMyDetails()
-            let siteLoggedIn = details?["loggedIn"] as? Bool ?? false
-            if !siteLoggedIn {
-                await logout(clearRemote: false)
-                return false
-            }
-            let user = try? await scraper.fetchLoggedInUser()
-            captureRotatedCookies()
-            // The site's user object and my-details use inconsistent field names
-            // (and sometimes carry none), so try the likely ones and fall back to
-            // the username the person actually typed at login.
-            let display = firstString(user, "displayName", "name", "fullName", "username", "firstName", "screenName")
-                ?? firstString(details, "displayName", "name", "fullName", "username")
-                ?? storedUsername()
-                ?? (state.username.isEmpty ? nil : state.username)
-                ?? ""
-            let email = firstString(user, "email", "emailAddress")
-                ?? firstString(details, "email", "emailAddress") ?? ""
-            state = AuthState(
-                loggedIn: true,
-                username: display,
-                email: email,
-                avatarUrl: firstString(user, "profileImageUrl", "avatar", "image", "photo") ?? "",
-                isOrderMember: {
-                    if let b = user?["isOrderMember"] as? Bool { return b }
-                    if let n = user?["isOrderMember"] as? Int { return n != 0 }
-                    return false
-                }(),
-                checking: false
-            )
-            return true
-        } catch {
-            // Network trouble: keep the session, stop showing the spinner.
-            state.loggedIn = true
-            state.checking = false
-            return true
+        if let me = try? await MeAPI.getMe() {
+            defaults.set(me.displayName.isEmpty ? me.username : me.displayName, forKey: Key.name)
+            defaults.set(me.email ?? "", forKey: Key.email)
+            defaults.set(me.avatar ?? "", forKey: Key.avatar)
+            defaults.set(me.isOrderMember, forKey: Key.order)
         }
+        // A 401 after a refused refresh has already signed the user out (TokenStore.onSignedOut).
+        state = tokens.isLoggedIn ? storedState(checking: false) : AuthState()
+        return tokens.isLoggedIn
     }
 
-    /// Forget the session. `clearRemote` also ends the website session.
-    func logout(clearRemote: Bool = true) async {
-        if clearRemote, defaults.bool(forKey: loggedInKey) {
-            _ = try? await FbaSession.shared.data(from: Self.logoutURL)
-        }
-        defaults.removeObject(forKey: loggedInKey)
-        defaults.removeObject(forKey: cookiesKey)
-        defaults.removeObject(forKey: usernameKey)
-        removeSiteCookies()
-        FbaSession.shared.isLoggedIn = false
+    /// Sign out on this device. Other devices and the website session are untouched.
+    func logout() async {
+        if tokens.isLoggedIn { await V2Auth.shared.revoke() }
+        tokens.clear()
+        forgetLocally()
+    }
+
+    private func forgetLocally() {
+        for k in [Key.name, Key.email, Key.avatar, Key.order] { defaults.removeObject(forKey: k) }
         state = AuthState()
+        Task { await ContentRepository.shared.onSessionChanged() }
     }
 
-    // MARK: - Cookies
-
-    private func storedCookies() -> [String: String] {
-        defaults.dictionary(forKey: cookiesKey) as? [String: String] ?? [:]
-    }
-
-    /// Put the saved session into the shared cookie storage used by URLSession.
-    private func installStoredCookies() {
-        for (name, value) in storedCookies() {
-            var props: [HTTPCookiePropertyKey: Any] = [.domain: Self.host, .path: "/", .name: name, .value: value]
-            if name == "fba" { props[.secure] = "TRUE" } // presence of the key marks the cookie secure
-            if let cookie = HTTPCookie(properties: props) {
-                FbaSession.shared.cookieStorage.setCookie(cookie)
-            }
-        }
-    }
-
-    /// The site rotates session ids; keep the stored copy in step with the cookie jar.
-    private func captureRotatedCookies() {
-        guard let cookies = FbaSession.shared.cookieStorage.cookies(for: URL(string: "https://\(Self.host)/")!) else { return }
-        var stored = storedCookies()
-        for c in cookies where Self.sessionCookies.contains(c.name) { stored[c.name] = c.value }
-        defaults.set(stored, forKey: cookiesKey)
-    }
-
-    private func removeSiteCookies() {
-        guard let cookies = FbaSession.shared.cookieStorage.cookies(for: URL(string: "https://\(Self.host)/")!) else { return }
-        for c in cookies { FbaSession.shared.cookieStorage.deleteCookie(c) }
-    }
-
-    private func fetchMyDetails() async throws -> [String: Any]? {
-        var request = URLRequest(url: Self.myDetailsURL)
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await FbaSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode == 401 || http.statusCode == 403 { return ["loggedIn": false] }
-        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-    }
-
-    private func storedUsername() -> String? {
-        let s = defaults.string(forKey: usernameKey)
-        return (s?.isEmpty == false) ? s : nil
-    }
-
-    /// First of `keys` present as a non-empty string on the (optional) object.
-    private func firstString(_ dict: [String: Any]?, _ keys: String...) -> String? {
-        guard let dict else { return nil }
-        for k in keys { if let v = dict[k] as? String, !v.isEmpty { return v } }
-        return nil
+    private func storedState(checking: Bool) -> AuthState {
+        AuthState(loggedIn: tokens.isLoggedIn,
+                  username: defaults.string(forKey: Key.name) ?? "",
+                  email: defaults.string(forKey: Key.email) ?? "",
+                  avatarUrl: defaults.string(forKey: Key.avatar) ?? "",
+                  isOrderMember: defaults.bool(forKey: Key.order),
+                  checking: checking && tokens.isLoggedIn)
     }
 }
 

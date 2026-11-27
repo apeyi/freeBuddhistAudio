@@ -77,9 +77,9 @@ struct MyFbaScreen: View {
             Spacer()
             if FeatureFlags.auth {
                 if auth.state.loggedIn {
-                    Button("Log out") { Task { await auth.logout() } }.buttonStyle(.bordered)
+                    Button("Sign out") { Task { await auth.logout() } }.buttonStyle(.bordered)
                 } else {
-                    Button("Log in", action: onLoginClick).buttonStyle(.borderedProminent)
+                    Button("Sign in", action: onLoginClick).buttonStyle(.borderedProminent)
                 }
             }
         }
@@ -104,7 +104,7 @@ struct MyFbaScreen: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 if auth.state.loggedIn {
-                    Text(auth.state.username.isEmpty ? "Logged in" : auth.state.username)
+                    Text(auth.state.username.isEmpty ? "Signed in" : auth.state.username)
                         .font(.headline).lineLimit(1)
                     if !auth.state.email.isEmpty {
                         Text(auth.state.email)
@@ -114,8 +114,8 @@ struct MyFbaScreen: View {
                     Text(auth.state.isOrderMember ? "Order member" : "FBA account")
                         .font(.caption).foregroundStyle(.secondary)
                 } else if FeatureFlags.auth {
-                    Text("Not logged in").font(.headline)
-                    Text("Log in with your FBA account to sync your listening history.")
+                    Text("Not signed in").font(.headline)
+                    Text("Sign in with your Triratna account to sync your listening history.")
                         .font(.caption).foregroundStyle(.secondary)
                 } else {
                     Text("Your FBA").font(.headline)

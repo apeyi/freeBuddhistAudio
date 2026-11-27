@@ -1,96 +1,49 @@
 import SwiftUI
 
-/// Native login with the FBA / Triratna account (the single sign-on runs behind the scenes).
+/// Sign in with the Triratna account. The sign-in itself happens in the system
+/// browser sheet, so the app never sees the password. Mirrors Android `LoginScreen`.
 struct LoginScreen: View {
     let onDone: () -> Void
 
-    @State private var username = ""
-    @State private var password = ""
-    @State private var showPassword = false
-    @State private var isLoading = false
-    @State private var error: String?
-    @FocusState private var focused: Field?
-
-    private enum Field { case username, password }
+    @ObservedObject private var auth = AuthRepository.shared
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Your FBA account").font(.title2).bold()
-                    Text("Free Buddhist Audio uses the Triratna login — the same username and password as The Buddhist Centre Online.")
+                    Text("Your Triratna account").font(.title2).bold()
+                    Text("Free Buddhist Audio uses the Triratna sign-in, the same username and password as The Buddhist Centre Online.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    Text("Once you're signed in, your listening history and your place in each talk follow you between devices, and Order members can hear Order talks.")
                         .font(.subheadline).foregroundStyle(.secondary)
 
-                    TextField("Username", text: $username)
-                        .textContentType(.username)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.next)
-                        .focused($focused, equals: .username)
-                        .onSubmit { focused = .password }
-                        .textFieldStyle(.roundedBorder)
-                        .padding(.top, 12)
-
-                    HStack {
-                        Group {
-                            if showPassword {
-                                TextField("Password", text: $password)
-                            } else {
-                                SecureField("Password", text: $password)
-                            }
-                        }
-                        .textContentType(.password)
-                        .submitLabel(.go)
-                        .focused($focused, equals: .password)
-                        .onSubmit(submit)
-                        Button(action: { showPassword.toggle() }) {
-                            Image(systemName: showPassword ? "eye.slash" : "eye").foregroundStyle(.secondary)
-                        }
-                    }
-                    .textFieldStyle(.roundedBorder)
-
-                    if let error {
-                        Text(error).font(.caption).foregroundStyle(.red)
+                    if case .failed(let message) = auth.signInStatus {
+                        Text(message).font(.subheadline).foregroundStyle(.red).padding(.top, 4)
                     }
 
-                    Button(action: submit) {
+                    Button(action: { Task { await auth.signIn() } }) {
                         Group {
-                            if isLoading { ProgressView().tint(.white) } else { Text("Log in") }
+                            if auth.signInStatus == .inProgress { ProgressView().tint(.white) } else { Text("Sign in") }
                         }
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(isLoading)
-                    .padding(.top, 8)
+                    .disabled(auth.signInStatus == .inProgress)
+                    .padding(.top, 12)
 
-                    HStack {
-                        Link("Forgot your details?", destination: URL(string: "https://thebuddhistcentre.com/user/password")!)
-                        Spacer()
-                        Link("Create an account", destination: URL(string: "https://thebuddhistcentre.com/register")!)
-                    }
-                    .font(.footnote)
-                    .padding(.top, 8)
+                    Link("Forgot your details?", destination: AuthRepository.forgotDetailsURL)
+                        .font(.footnote)
+                        .padding(.top, 8)
                 }
                 .padding(24)
             }
             .tint(.saffronOrange)
-            .navigationTitle("Log in")
+            .navigationTitle("Sign in")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: onDone) }
             }
-            .onAppear { focused = .username }
-        }
-    }
-
-    private func submit() {
-        guard !isLoading else { return }
-        isLoading = true
-        error = nil
-        Task {
-            let result = await AuthRepository.shared.login(username: username, password: password)
-            isLoading = false
-            if let result { error = result } else { onDone() }
+            .onChange(of: auth.state.loggedIn) { signedIn in if signedIn { onDone() } }
         }
     }
 }

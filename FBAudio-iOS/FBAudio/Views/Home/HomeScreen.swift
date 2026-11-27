@@ -71,7 +71,7 @@ struct HomeScreen: View {
             Text("Free Buddhist Audio").font(.headline)
             Spacer()
             if FeatureFlags.auth {
-                Button(auth.state.loggedIn ? (auth.state.username.isEmpty ? "My account" : auth.state.username) : "Log in",
+                Button(auth.state.loggedIn ? (auth.state.username.isEmpty ? "My account" : auth.state.username) : "Sign in",
                        action: { if auth.state.loggedIn { onAccountClick() } else { onLoginClick() } })
                     .font(.subheadline)
             }

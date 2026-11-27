@@ -39,7 +39,7 @@ struct MenuListScreen: View {
                                     .frame(width: 48, height: 48)
                             } else {
                                 CollectionTile(title: "", slug: node.collectionSlug ?? node.label,
-                                               imageUrl: images[FBAScraper.normalizeBrowsePath(node.link)] ?? "", showTitle: false)
+                                               imageUrl: images[V2TalkMapper.normalizeBrowsePath(node.link)] ?? "", showTitle: false)
                                     .frame(width: 48, height: 48)
                             }
                             VStack(alignment: .leading, spacing: 2) {

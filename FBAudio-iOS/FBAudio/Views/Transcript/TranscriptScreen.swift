@@ -47,7 +47,7 @@ struct TranscriptScreen: View {
 
             // Fetch from network
             do {
-                text = try await TalkRepository.shared.fetchTranscript(transcriptUrl)
+                text = try await TalkRepository.shared.fetchTranscript(transcriptUrl, catNum: catNum)
             } catch {
                 self.error = friendlyError(error)
             }
