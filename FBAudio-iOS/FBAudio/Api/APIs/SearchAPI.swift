@@ -17,7 +17,8 @@ open class SearchAPI {
      
      - parameter kind: (path)  
      - parameter q: (query)  
-     - parameter language: (query) Restrict to talks in this language (ISO 639-1) (optional)
+     - parameter languages: (query) The app&#39;s \&quot;Talk languages\&quot;: talks in any of these ISO 639-1 codes (as listed by &#x60;/meta&#x60;), comma-separated. A talk matches on its ListItem &#x60;language&#x60;, so untagged talks match &#x60;en&#x60;. Only talks are filtered; on search, series, speakers, places and collections are not. Leave it out for every language.  (optional)
+     - parameter language: (query) One language, as &#x60;languages&#x60; with one code. Use &#x60;languages&#x60;; this is ignored when both are sent. (optional)
      - parameter year: (query)  (optional)
      - parameter speaker: (query) Speaker slug (optional)
      - parameter page: (query)  (optional, default to 1)
@@ -25,8 +26,8 @@ open class SearchAPI {
      - returns: V2SearchPage
      */
     @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
-    open class func search(kind: V2SearchKind, q: String, language: String? = nil, year: Int? = nil, speaker: String? = nil, page: Int? = nil, pageSize: Int? = nil) async throws -> V2SearchPage {
-        return try await searchWithRequestBuilder(kind: kind, q: q, language: language, year: year, speaker: speaker, page: page, pageSize: pageSize).execute().body
+    open class func search(kind: V2SearchKind, q: String, languages: [String]? = nil, language: String? = nil, year: Int? = nil, speaker: String? = nil, page: Int? = nil, pageSize: Int? = nil) async throws -> V2SearchPage {
+        return try await searchWithRequestBuilder(kind: kind, q: q, languages: languages, language: language, year: year, speaker: speaker, page: page, pageSize: pageSize).execute().body
     }
 
     /**
@@ -40,14 +41,15 @@ open class SearchAPI {
        - name: bearer
      - parameter kind: (path)  
      - parameter q: (query)  
-     - parameter language: (query) Restrict to talks in this language (ISO 639-1) (optional)
+     - parameter languages: (query) The app&#39;s \&quot;Talk languages\&quot;: talks in any of these ISO 639-1 codes (as listed by &#x60;/meta&#x60;), comma-separated. A talk matches on its ListItem &#x60;language&#x60;, so untagged talks match &#x60;en&#x60;. Only talks are filtered; on search, series, speakers, places and collections are not. Leave it out for every language.  (optional)
+     - parameter language: (query) One language, as &#x60;languages&#x60; with one code. Use &#x60;languages&#x60;; this is ignored when both are sent. (optional)
      - parameter year: (query)  (optional)
      - parameter speaker: (query) Speaker slug (optional)
      - parameter page: (query)  (optional, default to 1)
      - parameter pageSize: (query)  (optional, default to 24)
      - returns: RequestBuilder<V2SearchPage> 
      */
-    open class func searchWithRequestBuilder(kind: V2SearchKind, q: String, language: String? = nil, year: Int? = nil, speaker: String? = nil, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2SearchPage> {
+    open class func searchWithRequestBuilder(kind: V2SearchKind, q: String, languages: [String]? = nil, language: String? = nil, year: Int? = nil, speaker: String? = nil, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2SearchPage> {
         var localVariablePath = "/search/{kind}"
         let kindPreEscape = "\(APIHelper.mapValueToPathItem(kind))"
         let kindPostEscape = kindPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -58,6 +60,7 @@ open class SearchAPI {
         var localVariableUrlComponents = URLComponents(string: localVariableURLString)
         let localVariableQueryParameters: [String: (wrappedValue: Any?, isExplode: Bool)] = [
             "q": (wrappedValue: q.encodeToJSON(), isExplode: true),
+            "languages": (wrappedValue: languages?.encodeToJSON(), isExplode: false),
             "language": (wrappedValue: language?.encodeToJSON(), isExplode: true),
             "year": (wrappedValue: year?.encodeToJSON(), isExplode: true),
             "speaker": (wrappedValue: speaker?.encodeToJSON(), isExplode: true),
@@ -81,12 +84,13 @@ open class SearchAPI {
      Search every kind at once, a few results per kind
      
      - parameter q: (query)  
-     - parameter language: (query) Restrict to talks in this language (ISO 639-1) (optional)
+     - parameter languages: (query) The app&#39;s \&quot;Talk languages\&quot;: talks in any of these ISO 639-1 codes (as listed by &#x60;/meta&#x60;), comma-separated. A talk matches on its ListItem &#x60;language&#x60;, so untagged talks match &#x60;en&#x60;. Only talks are filtered; on search, series, speakers, places and collections are not. Leave it out for every language.  (optional)
+     - parameter language: (query) One language, as &#x60;languages&#x60; with one code. Use &#x60;languages&#x60;; this is ignored when both are sent. (optional)
      - returns: V2SearchOverview
      */
     @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
-    open class func searchOverview(q: String, language: String? = nil) async throws -> V2SearchOverview {
-        return try await searchOverviewWithRequestBuilder(q: q, language: language).execute().body
+    open class func searchOverview(q: String, languages: [String]? = nil, language: String? = nil) async throws -> V2SearchOverview {
+        return try await searchOverviewWithRequestBuilder(q: q, languages: languages, language: language).execute().body
     }
 
     /**
@@ -100,10 +104,11 @@ open class SearchAPI {
        - type: http
        - name: bearer
      - parameter q: (query)  
-     - parameter language: (query) Restrict to talks in this language (ISO 639-1) (optional)
+     - parameter languages: (query) The app&#39;s \&quot;Talk languages\&quot;: talks in any of these ISO 639-1 codes (as listed by &#x60;/meta&#x60;), comma-separated. A talk matches on its ListItem &#x60;language&#x60;, so untagged talks match &#x60;en&#x60;. Only talks are filtered; on search, series, speakers, places and collections are not. Leave it out for every language.  (optional)
+     - parameter language: (query) One language, as &#x60;languages&#x60; with one code. Use &#x60;languages&#x60;; this is ignored when both are sent. (optional)
      - returns: RequestBuilder<V2SearchOverview> 
      */
-    open class func searchOverviewWithRequestBuilder(q: String, language: String? = nil) -> RequestBuilder<V2SearchOverview> {
+    open class func searchOverviewWithRequestBuilder(q: String, languages: [String]? = nil, language: String? = nil) -> RequestBuilder<V2SearchOverview> {
         let localVariablePath = "/search"
         let localVariableURLString = FBAApiAPI.basePath + localVariablePath
         let localVariableParameters: [String: Any]? = nil
@@ -111,6 +116,7 @@ open class SearchAPI {
         var localVariableUrlComponents = URLComponents(string: localVariableURLString)
         let localVariableQueryParameters: [String: (wrappedValue: Any?, isExplode: Bool)] = [
             "q": (wrappedValue: q.encodeToJSON(), isExplode: true),
+            "languages": (wrappedValue: languages?.encodeToJSON(), isExplode: false),
             "language": (wrappedValue: language?.encodeToJSON(), isExplode: true),
         ]
         localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems(localVariableQueryParameters)

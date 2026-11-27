@@ -3,8 +3,8 @@ import Foundation
 /// Reads the website catalogue from `/api/v2` via the generated client and maps
 /// the v2 models back onto the app's domain shapes (`ListPage`, `SearchResult`,
 /// `MenuNode`, `DigitalLegacy`), so the screens and `ContentSource` routing are
-/// unchanged — only the data source moved off the HTML scraper. Anonymous only;
-/// talk detail / account data stay on the cookie path until the v2 auth ships.
+/// unchanged. Requests carry the bearer token when signed in, so Order members get
+/// Order-only content and each talk carries the account's saved position.
 enum V2Catalogue {
     private static let PAGE = ListPage.pageSize
     private static let INDEX_PAGE = 1000
@@ -100,9 +100,31 @@ enum V2Catalogue {
         var out: [String: String] = [:]
         for item in (try await indexPage(type, page: 1, pageSize: INDEX_PAGE)?.items ?? []) {
             let r = toSearchResult(item)
-            if !r.imageUrl.isEmpty { out[FBAScraper.normalizeBrowsePath(r.path)] = r.imageUrl }
+            if !r.imageUrl.isEmpty { out[V2TalkMapper.normalizeBrowsePath(r.path)] = r.imageUrl }
         }
         return out
+    }
+
+    // MARK: - talk + transcript
+
+    /// A talk with its chapters; nil when FBA has no such talk. Throws `OrderOnlyError` on Order-only talks.
+    static func getTalk(_ catNum: String) async throws -> Talk? {
+        do {
+            return V2TalkMapper.toDomain(try await CatalogueAPI.getTalk(catNum: catNum))
+        } catch ErrorResponse.error(404, _, _, _) {
+            return nil
+        } catch ErrorResponse.error(403, _, _, _) {
+            throw OrderOnlyError()
+        }
+    }
+
+    /// A talk's transcript as plain text with paragraph breaks.
+    static func getTranscriptText(_ catNum: String) async throws -> String {
+        do {
+            return try await CatalogueAPI.getTranscript(catNum: catNum, format: .text).content
+        } catch ErrorResponse.error(403, _, _, _) {
+            throw OrderOnlyError()
+        }
     }
 
     // MARK: - search
@@ -115,24 +137,7 @@ enum V2Catalogue {
         try await SearchAPI.search(kind: .series, q: query, pageSize: 50).items.map { toSearchResult($0.item) }
     }
 
-    // MARK: - talk page extras
-
-    /// Fields the v1.0 talk page needs that the scraped talk lacks.
-    struct TalkExtras {
-        let bannerUrl: String
-        let speakerImageUrl: String
-        let placeName: String
-        let placeSlug: String
-        let seriesTitle: String
-        let seriesCatNum: String
-    }
-
-    static func getTalkExtras(_ catNum: String) async throws -> TalkExtras {
-        let t = try await CatalogueAPI.getTalk(catNum: catNum)
-        return TalkExtras(bannerUrl: t.marqueeImage ?? "", speakerImageUrl: t.speaker.image ?? "",
-                          placeName: t.place?.name ?? "", placeSlug: t.place?.slug ?? "",
-                          seriesTitle: t.series.first?.title ?? "", seriesCatNum: t.series.first?.catNum ?? "")
-    }
+    // MARK: - related talks
 
     static func getRelatedTalks(_ catNum: String) async throws -> [SearchResult] {
         try await CatalogueAPI.listRelatedTalks(catNum: catNum, pageSize: 24).items.map(toSearchResult)
@@ -180,7 +185,8 @@ enum V2Catalogue {
         case .genre: path = "/browse?genre=\(i.id)"
         case .year: path = "/browse?y=\(i.id)"
         case .collection: path = "/collection/\(i.id)"
-        case .unknown: path = i.webUrl
+        // Podcast episodes and texts aren't routed in this build: open them on the site.
+        case .podcastepisode, .text, .unknown: path = i.webUrl
         }
         return SearchResult(catNum: i.id, title: i.title, speaker: i.subtitle ?? "", imageUrl: i.image ?? "",
                             path: path, year: i.year ?? 0, centre: i.placeName ?? "", omOnly: i.omOnly)

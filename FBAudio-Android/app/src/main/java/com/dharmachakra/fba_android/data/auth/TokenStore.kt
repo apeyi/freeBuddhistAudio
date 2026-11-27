@@ -23,19 +23,50 @@ import javax.inject.Singleton
 class TokenStore @Inject constructor(@ApplicationContext context: Context) {
     private val prefs = context.getSharedPreferences("v2_auth", Context.MODE_PRIVATE)
 
+    // Decrypting goes through the Keystore, which is slow; keep the current pair in memory.
+    @Volatile private var memoAccess: String? = null
+    @Volatile private var memoLoaded = false
+
+    /** Called when the session ends without the user asking (refresh token rejected). */
+    @Volatile var onSignedOut: (() -> Unit)? = null
+
     fun save(accessToken: String, refreshToken: String, expiresInSeconds: Int) {
         prefs.edit()
             .putString(KEY_ACCESS, encrypt(accessToken))
             .putString(KEY_REFRESH, encrypt(refreshToken))
             .putLong(KEY_EXPIRES_AT, System.currentTimeMillis() + expiresInSeconds * 1000L)
+            .remove(KEY_PENDING_VERIFIER).remove(KEY_PENDING_STATE)
             .apply()
+        memoAccess = accessToken
+        memoLoaded = true
     }
 
-    fun accessToken(): String? = prefs.getString(KEY_ACCESS, null)?.let(::decrypt)
+    fun accessToken(): String? {
+        if (!memoLoaded) {
+            memoAccess = prefs.getString(KEY_ACCESS, null)?.let(::decrypt)
+            memoLoaded = true
+        }
+        return memoAccess
+    }
     fun refreshToken(): String? = prefs.getString(KEY_REFRESH, null)?.let(::decrypt)
     val isLoggedIn: Boolean get() = prefs.contains(KEY_REFRESH)
 
-    fun clear() = prefs.edit().clear().apply()
+    /** Forget the tokens. [notify] tells the app the session ended on its own. */
+    fun clear(notify: Boolean = false) {
+        prefs.edit().remove(KEY_ACCESS).remove(KEY_REFRESH).remove(KEY_EXPIRES_AT).apply()
+        memoAccess = null
+        memoLoaded = true
+        if (notify) onSignedOut?.invoke()
+    }
+
+    // The PKCE verifier and state for a sign-in that is in the browser. Kept on disk
+    // because Android may stop the app while the browser is in front.
+    fun savePending(verifier: String, state: String) {
+        prefs.edit().putString(KEY_PENDING_VERIFIER, encrypt(verifier)).putString(KEY_PENDING_STATE, state).apply()
+    }
+    fun pendingVerifier(): String? = prefs.getString(KEY_PENDING_VERIFIER, null)?.let(::decrypt)
+    fun pendingState(): String? = prefs.getString(KEY_PENDING_STATE, null)
+    fun clearPending() = prefs.edit().remove(KEY_PENDING_VERIFIER).remove(KEY_PENDING_STATE).apply()
 
     // --- AES-GCM via AndroidKeyStore ---------------------------------------
 
@@ -78,5 +109,7 @@ class TokenStore @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_ACCESS = "access"
         const val KEY_REFRESH = "refresh"
         const val KEY_EXPIRES_AT = "expires_at"
+        const val KEY_PENDING_VERIFIER = "pending_verifier"
+        const val KEY_PENDING_STATE = "pending_state"
     }
 }

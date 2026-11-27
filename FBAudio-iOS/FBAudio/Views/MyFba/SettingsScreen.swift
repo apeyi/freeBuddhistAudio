@@ -80,8 +80,8 @@ struct SettingsScreen: View {
     }
 
     private func clear(alsoAccount: Bool) {
-        let cats = PersistenceManager.shared.getRecentlyListened().map(\.catNum)
         PersistenceManager.shared.clearRecentlyListened()
-        if alsoAccount { Task { await HistoryRepository.shared.deleteFromAccount(cats) } }
+        // The account forgets the whole history and every saved position, for good.
+        if alsoAccount { Task { await HistoryRepository.shared.clearAccountHistory() } }
     }
 }

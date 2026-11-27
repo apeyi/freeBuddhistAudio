@@ -54,8 +54,8 @@ class MyFbaViewModel @Inject constructor(
     /** Clear listening history on the phone (resume points too), and optionally on the account. */
     fun clearHistory(alsoAccount: Boolean) {
         viewModelScope.launch {
-            val cats = recentlyListenedDao.getAllOnce().map { it.catNum }
-            if (alsoAccount) history.deleteFromAccount(cats)
+            // The account forgets the whole history and every saved position, for good.
+            if (alsoAccount) history.clearAccountHistory()
             recentlyListenedDao.deleteAll()
             val prefs = resolver.prefs
             prefs.edit().apply {

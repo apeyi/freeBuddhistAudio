@@ -10,24 +10,43 @@ import Foundation
 import AnyCodable
 #endif
 
+/** A featured post from the website&#39;s front-page carousel, in the site&#39;s order (the site shows them in a random order; shuffle on the client to match). Posts with a built-in audio player are left out.  */
 public struct V2HighlightedContent: Codable, JSONEncodable, Hashable {
 
     public var id: Int
     public var title: String
+    public var subtitle: String?
+    /** The post's short text, as plain text */
+    public var description: String?
     public var image: String?
+    /** The colour an editor chose for the card's band, as `#RRGGBB`: one of the website's own colours, which are the FBA palette's base colours (`#00ADEF` FBA Blue, `#DBAF55` remaster gold, and so on). The design shows the palette's deeper shade of it. `null` when none was chosen: use the colour of the hour.  */
+    public var bandColor: String?
+    public var linkKind: V2MenuNodeKind
+    /** What the post opens, read as for a menu entry: with `linkKind` `talk`, `/talks/{target}`; `series`, `/series/{target}`; `collection`, `/collections/{target}`; and so on. `page` and `external` open `webUrl`.  */
+    public var target: String?
     public var webUrl: String
 
-    public init(id: Int, title: String, image: String?, webUrl: String) {
+    public init(id: Int, title: String, subtitle: String?, description: String?, image: String?, bandColor: String?, linkKind: V2MenuNodeKind, target: String?, webUrl: String) {
         self.id = id
         self.title = title
+        self.subtitle = subtitle
+        self.description = description
         self.image = image
+        self.bandColor = bandColor
+        self.linkKind = linkKind
+        self.target = target
         self.webUrl = webUrl
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case id
         case title
+        case subtitle
+        case description
         case image
+        case bandColor
+        case linkKind
+        case target
         case webUrl
     }
 
@@ -37,7 +56,12 @@ public struct V2HighlightedContent: Codable, JSONEncodable, Hashable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)
         try container.encode(title, forKey: .title)
+        try container.encode(subtitle, forKey: .subtitle)
+        try container.encode(description, forKey: .description)
         try container.encode(image, forKey: .image)
+        try container.encode(bandColor, forKey: .bandColor)
+        try container.encode(linkKind, forKey: .linkKind)
+        try container.encode(target, forKey: .target)
         try container.encode(webUrl, forKey: .webUrl)
     }
 }

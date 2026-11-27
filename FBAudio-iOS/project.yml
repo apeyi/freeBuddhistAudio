@@ -5,11 +5,6 @@ options:
     iOS: "16.0"
   xcodeVersion: "15.0"
 
-packages:
-  SwiftSoup:
-    url: https://github.com/scinfu/SwiftSoup.git
-    from: "2.7.0"
-
 targets:
   FBAudio:
     type: application
@@ -22,7 +17,7 @@ targets:
         buildPhase: resources
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.dharmachakra.fba
-      MARKETING_VERSION: "0.10.0"
+      MARKETING_VERSION: "0.11.0"
       CURRENT_PROJECT_VERSION: 1
       # Required for `agvtool new-version` to set the build number in CI.
       VERSIONING_SYSTEM: "apple-generic"
@@ -33,8 +28,14 @@ targets:
       INFOPLIST_FILE: FBAudio/Resources/Info.plist
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       SWIFT_VERSION: "5.9"
-    dependencies:
-      - package: SwiftSoup
+    # Associated Domains: applinks opens talk/series links in the app; webcredentials
+    # lets the sign-in sheet hand https://www.freebuddhistaudio.com/app/auth back to it.
+    entitlements:
+      path: FBAudio/FBAudio.entitlements
+      properties:
+        com.apple.developer.associated-domains:
+          - applinks:www.freebuddhistaudio.com
+          - webcredentials:www.freebuddhistaudio.com
     info:
       path: FBAudio/Resources/Info.plist
       properties:

@@ -35,6 +35,7 @@ import kotlinx.serialization.Contextual
  * @param trackId 
  * @param timeSeconds 
  * @param updatedAt 
+ * @param finishedAt When the talk was last finished, or `null` if never. Show the talk as listened when it is set; it is in progress again when `updatedAt` is later. 
  */
 @Serializable
 
@@ -50,7 +51,11 @@ data class Checkpoint (
     val timeSeconds: kotlin.Int,
 
     @Contextual @SerialName(value = "updatedAt")
-    val updatedAt: java.time.OffsetDateTime
+    val updatedAt: java.time.OffsetDateTime,
+
+    /* When the talk was last finished, or `null` if never. Show the talk as listened when it is set; it is in progress again when `updatedAt` is later.  */
+    @Contextual @SerialName(value = "finishedAt")
+    val finishedAt: java.time.OffsetDateTime?
 
 ) {
 

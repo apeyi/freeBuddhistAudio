@@ -192,8 +192,6 @@ class SearchViewModel @Inject constructor(
                     else allTalks.filter { r -> words.all { w -> r.title.contains(w, ignoreCase = true) } }
                     talks to emptyList()
                 } else {
-                    // Sequential, not parallel: while logged in the site rotates the session
-                    // cookie per response, so concurrent calls would invalidate each other.
                     val audio = repository.searchAudio(query, language)
                     val series = try { repository.searchSeries(query) } catch (_: Exception) { emptyList() }
                     val seen = mutableSetOf<String>()

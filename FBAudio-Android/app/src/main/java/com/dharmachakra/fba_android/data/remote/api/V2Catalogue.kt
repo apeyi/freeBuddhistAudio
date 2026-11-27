@@ -11,7 +11,10 @@ import com.dharmachakra.fba_android.api.models.ListKind
 import com.dharmachakra.fba_android.api.models.MenuNodeKind
 import com.dharmachakra.fba_android.api.models.SearchKind
 import com.dharmachakra.fba_android.api.models.Series
-import com.dharmachakra.fba_android.data.remote.FBAScraper
+import com.dharmachakra.fba_android.api.models.TranscriptFormat
+import com.dharmachakra.fba_android.api.infrastructure.ClientException
+import com.dharmachakra.fba_android.domain.model.Talk
+import com.dharmachakra.fba_android.data.remote.BrowsePaths
 import com.dharmachakra.fba_android.domain.model.ContentSource
 import com.dharmachakra.fba_android.domain.model.DigitalLegacy
 import com.dharmachakra.fba_android.domain.model.ListPage
@@ -29,8 +32,8 @@ import com.dharmachakra.fba_android.api.models.MenuNode as V2MenuNode
  * the v2 models back onto the app's existing domain shapes (`ListPage`,
  * `SearchResult`, `MenuNode`, `DigitalLegacy`), so the screens and their routing
  * (`ContentSource`) are unchanged — only the data source moved off the scraper.
- * Anonymous only: talk detail / account data stay on the cookie path until the
- * v2 auth endpoints ship.
+ * Requests carry the bearer token when signed in, so Order members get Order-only
+ * content and each talk carries the account's saved position.
  */
 @Singleton
 class V2Catalogue @Inject constructor(
@@ -43,14 +46,14 @@ class V2Catalogue @Inject constructor(
     suspend fun getPage(source: ContentSource, page: Int): ListPage = withContext(Dispatchers.IO) {
         when (source) {
             is ContentSource.ApiCollection -> apiCollection(source, page)
-            is ContentSource.NamedCollection -> catalogue.getCollection(source.slug, page, PAGE).toListPage()
+            is ContentSource.NamedCollection -> catalogue.getCollection(source.slug, page = page, pageSize = PAGE).toListPage()
             is ContentSource.Browse -> browse(source.path, page)
             is ContentSource.Series -> catalogue.getSeries(extractNum(source.path)).toListPage()
         }
     }
 
     private fun apiCollection(source: ContentSource.ApiCollection, page: Int, pageSize: Int = PAGE): ListPage {
-        listKindFor(source.type)?.let { return catalogue.getList(it, page, pageSize).toListPage(source.title) }
+        listKindFor(source.type)?.let { return catalogue.getList(it, page = page, pageSize = pageSize).toListPage(source.title) }
         val index = indexPage(source.type, page, pageSize)
         return index?.toListPage(source.title) ?: ListPage(emptyList(), 0, page, source.title)
     }
@@ -72,15 +75,39 @@ class V2Catalogue @Inject constructor(
                 ?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
                 ?.takeIf { it.isNotBlank() }
         return when {
-            param("s") != null -> catalogue.listSpeakerTalks(param("s")!!, page, PAGE).toListPage()
-            param("p") != null -> catalogue.listPlaceTalks(param("p")!!, page, PAGE).toListPage()
-            param("th") != null -> catalogue.listThemeTalks(param("th")!!, page, PAGE).toListPage()
-            param("genre") != null -> catalogue.listGenreTalks(param("genre")!!, page, PAGE).toListPage()
-            param("lang") != null -> catalogue.listLanguageTalks(param("lang")!!, page, PAGE).toListPage()
-            param("y") != null -> param("y")!!.toIntOrNull()?.let { catalogue.listYearTalks(it, page, PAGE).toListPage() }
+            param("s") != null -> catalogue.listSpeakerTalks(param("s")!!, page = page, pageSize = PAGE).toListPage()
+            param("p") != null -> catalogue.listPlaceTalks(param("p")!!, page = page, pageSize = PAGE).toListPage()
+            param("th") != null -> catalogue.listThemeTalks(param("th")!!, page = page, pageSize = PAGE).toListPage()
+            param("genre") != null -> catalogue.listGenreTalks(param("genre")!!, page = page, pageSize = PAGE).toListPage()
+            param("lang") != null -> catalogue.listLanguageTalks(param("lang")!!, page = page, pageSize = PAGE).toListPage()
+            param("y") != null -> param("y")!!.toIntOrNull()?.let { catalogue.listYearTalks(it, page = page, pageSize = PAGE).toListPage() }
                 ?: ListPage(emptyList(), 0, page)
             param("cat") != null -> apiCollection(ContentSource.ApiCollection(param("cat")!!), page)
             else -> ListPage(emptyList(), 0, page)
+        }
+    }
+
+    // ---- talk + transcript -------------------------------------------------
+
+    /** A talk with its chapters; null when FBA has no such talk. Throws [OrderOnlyException] on Order-only talks. */
+    suspend fun getTalk(catNum: String): Talk? = withContext(Dispatchers.IO) {
+        try {
+            V2TalkMapper.toDomain(catalogue.getTalk(catNum))
+        } catch (e: ClientException) {
+            when (e.statusCode) {
+                404 -> null
+                403 -> throw OrderOnlyException()
+                else -> throw e
+            }
+        }
+    }
+
+    /** A talk's transcript as plain text with paragraph breaks. */
+    suspend fun getTranscriptText(catNum: String): String = withContext(Dispatchers.IO) {
+        try {
+            catalogue.getTranscript(catNum, format = TranscriptFormat.TEXT).content
+        } catch (e: ClientException) {
+            if (e.statusCode == 403) throw OrderOnlyException() else throw e
         }
     }
 
@@ -107,7 +134,7 @@ class V2Catalogue @Inject constructor(
         (indexPage(type, 1, INDEX_PAGE)?.items ?: emptyList())
             .mapNotNull { item ->
                 val r = item.toSearchResult()
-                r.imageUrl.takeIf { it.isNotBlank() }?.let { FBAScraper.normalizeBrowsePathStatic(r.path) to it }
+                r.imageUrl.takeIf { it.isNotBlank() }?.let { BrowsePaths.normalize(r.path) to it }
             }.toMap()
     }
 
@@ -121,29 +148,7 @@ class V2Catalogue @Inject constructor(
         search.search(SearchKind.SERIES, query, pageSize = 50).items.map { it.item.toSearchResult() }
     }
 
-    // ---- talk page extras --------------------------------------------------
-
-    /** Fields the v1.0 talk page needs that the scraped talk lacks. */
-    data class TalkExtras(
-        val bannerUrl: String,
-        val speakerImageUrl: String,
-        val placeName: String,
-        val placeSlug: String,
-        val seriesTitle: String,
-        val seriesCatNum: String,
-    )
-
-    suspend fun getTalkExtras(catNum: String): TalkExtras = withContext(Dispatchers.IO) {
-        val t = catalogue.getTalk(catNum)
-        TalkExtras(
-            bannerUrl = t.marqueeImage ?: "",
-            speakerImageUrl = t.speaker.image ?: "",
-            placeName = t.place?.name ?: "",
-            placeSlug = t.place?.slug ?: "",
-            seriesTitle = t.series.firstOrNull()?.title ?: "",
-            seriesCatNum = t.series.firstOrNull()?.catNum ?: "",
-        )
-    }
+    // ---- related talks -----------------------------------------------------
 
     suspend fun getRelatedTalks(catNum: String): List<SearchResult> = withContext(Dispatchers.IO) {
         catalogue.listRelatedTalks(catNum, pageSize = 24).items.map { it.toSearchResult() }
@@ -194,7 +199,8 @@ class V2Catalogue @Inject constructor(
             ListItemKind.GENRE -> "/browse?genre=$id"
             ListItemKind.YEAR -> "/browse?y=$id"
             ListItemKind.COLLECTION -> "/collection/$id"
-            ListItemKind.UNKNOWN -> webUrl
+            // Podcast episodes and texts aren't routed in this build: open them on the site.
+            ListItemKind.PODCAST_EPISODE, ListItemKind.TEXT, ListItemKind.UNKNOWN -> webUrl
         }
         return SearchResult(
             catNum = id,

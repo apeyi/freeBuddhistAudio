@@ -33,18 +33,19 @@ import kotlinx.serialization.Contextual
  * The one row shape every list returns.
  *
  * @param kind 
- * @param id Catalogue number for talks and series; slug for speakers, places, themes, collections and genres; the year as a string for years.
+ * @param id Catalogue number for talks and series; slug for speakers, places, themes, collections and genres; the year as a string for years; for a podcast episode, the id `/episodes/{id}` takes; for a `text` (a transcript), the id `/texts/{id}` takes. 
  * @param title 
- * @param subtitle Speaker for talks and series; for places, the country's English name (e.g. \"Spain\", from the same ISO code as `Place.country`, not the label's local spelling); otherwise `null`.
+ * @param subtitle Speaker for talks, series, podcast episodes and texts; for places, the country's English name (e.g. \"Spain\", from the same ISO code as `Place.country`, not the label's local spelling); otherwise `null`.
  * @param image 
  * @param year 
  * @param language ISO 639-1 for talks; `null` for other kinds.
- * @param speaker Speaker slug for talks and series.
+ * @param speaker Speaker slug for talks, series and texts.
  * @param place Place slug for talks (the `/browse?p=` form, underscores for spaces).
  * @param placeName The place's display name, so clients do not have to reverse the slug's underscores.
  * @param omOnly 
- * @param talkCount For speakers, places, years, themes, genres, collections and series.
+ * @param talkCount For speakers, places, years, themes, genres and series. For collections, in `/collections` and a collection page's `children`, and `null` in search results and menus. 
  * @param hasRemaster For talks and series; `null` for other kinds.
+ * @param durationSeconds Length of the original recording: for a talk, `Talk.durationSeconds`; for a series, its talks' lengths added up (the talks the caller can see). `null` for other kinds, and when a length is not known. 
  * @param webUrl 
  */
 @Serializable
@@ -54,14 +55,14 @@ data class ListItem (
     @Contextual @SerialName(value = "kind")
     val kind: ListItemKind,
 
-    /* Catalogue number for talks and series; slug for speakers, places, themes, collections and genres; the year as a string for years. */
+    /* Catalogue number for talks and series; slug for speakers, places, themes, collections and genres; the year as a string for years; for a podcast episode, the id `/episodes/{id}` takes; for a `text` (a transcript), the id `/texts/{id}` takes.  */
     @SerialName(value = "id")
     val id: kotlin.String,
 
     @SerialName(value = "title")
     val title: kotlin.String,
 
-    /* Speaker for talks and series; for places, the country's English name (e.g. \"Spain\", from the same ISO code as `Place.country`, not the label's local spelling); otherwise `null`. */
+    /* Speaker for talks, series, podcast episodes and texts; for places, the country's English name (e.g. \"Spain\", from the same ISO code as `Place.country`, not the label's local spelling); otherwise `null`. */
     @SerialName(value = "subtitle")
     val subtitle: kotlin.String?,
 
@@ -75,7 +76,7 @@ data class ListItem (
     @SerialName(value = "language")
     val language: kotlin.String?,
 
-    /* Speaker slug for talks and series. */
+    /* Speaker slug for talks, series and texts. */
     @SerialName(value = "speaker")
     val speaker: kotlin.String?,
 
@@ -90,13 +91,17 @@ data class ListItem (
     @SerialName(value = "omOnly")
     val omOnly: kotlin.Boolean,
 
-    /* For speakers, places, years, themes, genres, collections and series. */
+    /* For speakers, places, years, themes, genres and series. For collections, in `/collections` and a collection page's `children`, and `null` in search results and menus.  */
     @SerialName(value = "talkCount")
     val talkCount: kotlin.Int?,
 
     /* For talks and series; `null` for other kinds. */
     @SerialName(value = "hasRemaster")
     val hasRemaster: kotlin.Boolean?,
+
+    /* Length of the original recording: for a talk, `Talk.durationSeconds`; for a series, its talks' lengths added up (the talks the caller can see). `null` for other kinds, and when a length is not known.  */
+    @SerialName(value = "durationSeconds")
+    val durationSeconds: kotlin.Int?,
 
     @SerialName(value = "webUrl")
     val webUrl: kotlin.String

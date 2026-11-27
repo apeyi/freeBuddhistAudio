@@ -1,11 +1,15 @@
 package com.dharmachakra.fba_android.data.repository
 
+import com.dharmachakra.fba_android.api.apis.MeApi
+import com.dharmachakra.fba_android.api.models.CheckpointUpdate
+import com.dharmachakra.fba_android.api.models.HistoryAction
+import com.dharmachakra.fba_android.api.models.HistoryItem
+import com.dharmachakra.fba_android.api.models.HistoryView
+import com.dharmachakra.fba_android.api.models.ListenRequest
 import com.dharmachakra.fba_android.data.auth.AuthRepository
 import com.dharmachakra.fba_android.data.local.RecentlyListenedDao
 import com.dharmachakra.fba_android.data.local.RecentlyListenedEntity
 import com.dharmachakra.fba_android.ui.player.PlaybackMath
-import com.google.gson.JsonObject
-import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -13,80 +17,66 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.jsoup.parser.Parser
 import java.time.OffsetDateTime
-import java.time.format.DateTimeFormatter
 
 /**
- * Two-way sync of listening history with the FBA account, using what the
- * website already has: a per-user history (talk + time) and a per-talk resume
- * position ("checkpoint"). Everything here is best-effort and silent — the
- * local store stays the source of truth offline.
+ * Two-way sync of listening history with the FBA account (`/api/v2/me`): the
+ * per-user history (talk + time) and a per-talk resume position ("checkpoint").
+ * Everything here is best-effort and silent — the local store stays the source
+ * of truth offline.
  */
 class HistoryRepository(
-    private val client: OkHttpClient,
+    private val me: MeApi,
     private val auth: AuthRepository,
     private val recentlyListenedDao: RecentlyListenedDao,
     private val talkRepository: TalkRepository,
 ) {
     companion object {
-        private const val BASE = "https://www.freebuddhistaudio.com"
-        private val JSON = "application/json".toMediaType()
-
-        /** "2026-09-05T17:43:20.223708+0000" → epoch millis (0 if unparseable). */
-        fun parseListenTime(value: String): Long {
-            val trimmed = value.replace(Regex("\\.\\d+"), "")
-            return try {
-                OffsetDateTime.parse(trimmed, DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssZ")).toInstant().toEpochMilli()
-            } catch (_: Exception) {
-                try { OffsetDateTime.parse(trimmed).toInstant().toEpochMilli() } catch (_: Exception) { 0L }
-            }
+        /**
+         * The account's history row merged with what this phone already knows:
+         * a new talk is added, and the newer listen time wins. Pure.
+         */
+        fun merge(existing: RecentlyListenedEntity?, item: HistoryItem): RecentlyListenedEntity {
+            val listenedAt = item.lastListenedAt.toInstant().toEpochMilli()
+            val base = existing ?: RecentlyListenedEntity(
+                catNum = item.talk.id,
+                title = item.talk.title,
+                speaker = item.talk.subtitle ?: item.talk.speaker ?: "",
+                imageUrl = item.talk.image ?: "",
+                listenedAt = listenedAt,
+            )
+            return base.copy(
+                listenedAt = maxOf(base.listenedAt, listenedAt),
+                totalDurationSeconds = base.totalDurationSeconds.takeIf { it > 0 } ?: (item.talk.durationSeconds ?: 0),
+            )
         }
     }
 
     /**
      * Merge the account's history into Recently listened: talks not yet known
      * locally are added, timestamps take the newer of the two, and positions
-     * come from the account's checkpoints (which always win when logged in).
+     * come from the account's checkpoints (which always win when signed in).
      */
     suspend fun syncFromServer(maxItems: Int = 30) {
         if (!auth.isLoggedIn) return
-        val json = getJson("$BASE/api/v1/history?maxItems=$maxItems") ?: return
-        val items = json.getAsJsonArray("historyItems") ?: return
+        val items = withContext(Dispatchers.IO) {
+            try { me.listHistory(HistoryView.RECENT, page = 1, pageSize = maxItems).items } catch (_: Exception) { null }
+        } ?: return
         val local = recentlyListenedDao.getAllOnce().associateBy { it.catNum }
-        val synced = mutableListOf<RecentlyListenedEntity>()
-        for (el in items) {
-            val item = el.asJsonObject
-            val talk = item.getAsJsonObject("talk") ?: continue
-            val catNum = talk.str("cat_num") ?: continue
-            val listenedAt = item.str("listenTime")?.let { parseListenTime(it) } ?: continue
-            val existing = local[catNum]
-            val entity = existing?.let { if (listenedAt > it.listenedAt) it.copy(listenedAt = listenedAt) else it }
-                ?: RecentlyListenedEntity(
-                    catNum = catNum,
-                    title = Parser.unescapeEntities(talk.str("title") ?: "", false),
-                    speaker = Parser.unescapeEntities(talk.str("speaker") ?: "", false),
-                    imageUrl = talk.str("image")?.let { if (it.startsWith("http")) it else "$BASE$it" } ?: "",
-                    listenedAt = listenedAt,
-                )
-            if (synced.none { it.catNum == catNum }) synced.add(entity)
-        }
-        // The history feed has no positions — those live on each talk's page as the
-        // account's checkpoint. Fetch them (a few at a time) so synced entries show
-        // their progress marker, and so the account's position wins locally too.
+        val synced = items.distinctBy { it.talk.id }.map { it to merge(local[it.talk.id], it) }
+        // A position is a chapter + seconds; turning it into a place in the whole talk
+        // needs the chapter lengths, so talks with a saved position are fetched (a few at a time).
         val withPositions = coroutineScope {
             val gate = Semaphore(4)
-            synced.map { entity -> async { gate.withPermit { applyCheckpoint(entity) } } }.awaitAll()
+            synced.map { (item, entity) ->
+                async { if (item.checkpoint == null) entity else gate.withPermit { applyCheckpoint(entity) } }
+            }.awaitAll()
         }
         for (entity in withPositions) recentlyListenedDao.upsert(entity)
         recentlyListenedDao.pruneOld()
     }
 
-    /** Fill position/duration from the account's checkpoint on the talk page; unchanged if unavailable. */
+    /** Fill position/duration from the account's checkpoint on the talk; unchanged if unavailable. */
     private suspend fun applyCheckpoint(entity: RecentlyListenedEntity): RecentlyListenedEntity {
         val talk = try { talkRepository.fetchTalkDetail(entity.catNum, forceRefresh = true) } catch (_: Exception) { null }
             ?: return entity
@@ -104,60 +94,26 @@ class HistoryRepository(
         )
     }
 
-    /** The website records a "stream start" per play; mirror it so web history shows app listens. */
+    /** Record a play on the account, so the website's history shows app listens. */
     suspend fun recordStreamStart(catNum: String) {
         if (!auth.isLoggedIn) return
-        postJson("$BASE/api/v1/history", JsonObject().apply {
-            addProperty("cat_num", catNum)
-            addProperty("item_type", "talk")
-            addProperty("action_type", "stream_start")
-        })
+        quietly { me.recordListen(ListenRequest(catNum, HistoryAction.STREAM_START, OffsetDateTime.now())) }
     }
 
-    /** Save the resume position on the account (the website does this every few seconds while playing). */
-    suspend fun postCheckpoint(catNum: String, trackId: String, positionSeconds: Int) {
+    /** Save the resume position on the account. [finished] marks the talk as played to the end. */
+    suspend fun postCheckpoint(catNum: String, trackId: String, positionSeconds: Int, finished: Boolean = false) {
         if (!auth.isLoggedIn || trackId.isBlank()) return
-        postJson("$BASE/api/v1/checkpoints/", JsonObject().apply {
-            addProperty("catNum", catNum)
-            addProperty("trackId", trackId)
-            addProperty("timeSeconds", positionSeconds)
-        })
+        quietly { me.saveCheckpoint(catNum, CheckpointUpdate(trackId, positionSeconds, OffsetDateTime.now(), finished)) }
     }
 
-    /** Remove every listen of [catNums] from the account's history (Clear listening history). */
-    suspend fun deleteFromAccount(catNums: Collection<String>) = withContext(Dispatchers.IO) {
-        if (!auth.isLoggedIn) return@withContext
-        for (cat in catNums) {
-            try {
-                val request = Request.Builder().url("$BASE/api/v1/history/${android.net.Uri.encode(cat)}/")
-                    .header("Accept", "application/json").delete().build()
-                client.newCall(request).execute().close()
-            } catch (_: Exception) { /* offline: the phone copy is still cleared */ }
-        }
+    /** Remove everything the account remembers about listening: the history and every saved position. */
+    suspend fun clearAccountHistory() {
+        if (!auth.isLoggedIn) return
+        quietly { me.clearHistory() }
+        quietly { me.clearCheckpoints() }
     }
 
-    private suspend fun getJson(url: String): JsonObject? = withContext(Dispatchers.IO) {
-        try {
-            val request = Request.Builder().url(url).header("Accept", "application/json").build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@withContext null
-                val body = response.body?.string() ?: return@withContext null
-                if (!body.trimStart().startsWith("{")) return@withContext null
-                JsonParser.parseString(body).asJsonObject
-            }
-        } catch (_: Exception) { null }
+    private suspend fun quietly(block: () -> Unit) = withContext(Dispatchers.IO) {
+        try { block() } catch (_: Exception) { /* offline or session gone — silent */ }
     }
-
-    private suspend fun postJson(url: String, body: JsonObject) = withContext(Dispatchers.IO) {
-        try {
-            val request = Request.Builder().url(url)
-                .header("Accept", "application/json")
-                .post(body.toString().toRequestBody(JSON))
-                .build()
-            client.newCall(request).execute().close()
-        } catch (_: Exception) { /* offline or session gone — silent */ }
-    }
-
-    private fun JsonObject.str(key: String): String? =
-        if (has(key) && !get(key).isJsonNull && get(key).isJsonPrimitive) get(key).asString else null
 }

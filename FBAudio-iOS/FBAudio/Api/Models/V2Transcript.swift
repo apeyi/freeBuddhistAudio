@@ -12,43 +12,78 @@ import AnyCodable
 
 public struct V2Transcript: Codable, JSONEncodable, Hashable {
 
+    /** The text's id, for `/texts/{id}` */
+    public var id: String
+    /** The talk's catalogue number when it transcribes a talk the caller can see, otherwise the same as `id` */
     public var catNum: String
+    public var kind: V2TranscriptKind
     public var title: String
-    /** Transcriber or editor credit */
+    /** The speaker or writer, as the text credits them */
     public var author: String?
+    public var speaker: V2SpeakerRef?
+    public var talk: V2ListItem?
+    public var omOnly: Bool
     public var status: V2TranscriptStatus
     public var format: V2TranscriptFormat
     /** Plain text with paragraph breaks, or HTML when `format` is `html` */
     public var content: String
+    /** The PDF, for the reader's PDF tool; `null` when there is none */
+    public var pdfUrl: String?
+    /** The text on the website, for Share */
+    public var webUrl: String
 
-    public init(catNum: String, title: String, author: String?, status: V2TranscriptStatus, format: V2TranscriptFormat, content: String) {
+    public init(id: String, catNum: String, kind: V2TranscriptKind, title: String, author: String?, speaker: V2SpeakerRef? = nil, talk: V2ListItem? = nil, omOnly: Bool, status: V2TranscriptStatus, format: V2TranscriptFormat, content: String, pdfUrl: String?, webUrl: String) {
+        self.id = id
         self.catNum = catNum
+        self.kind = kind
         self.title = title
         self.author = author
+        self.speaker = speaker
+        self.talk = talk
+        self.omOnly = omOnly
         self.status = status
         self.format = format
         self.content = content
+        self.pdfUrl = pdfUrl
+        self.webUrl = webUrl
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
+        case id
         case catNum
+        case kind
         case title
         case author
+        case speaker
+        case talk
+        case omOnly
         case status
         case format
         case content
+        case pdfUrl
+        case webUrl
     }
 
     // Encodable protocol methods
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
         try container.encode(catNum, forKey: .catNum)
+        try container.encode(kind, forKey: .kind)
         try container.encode(title, forKey: .title)
         try container.encode(author, forKey: .author)
+        try container.encodeIfPresent(speaker, forKey: .speaker)
+        try container.encodeIfPresent(talk, forKey: .talk)
+        try container.encode(omOnly, forKey: .omOnly)
         try container.encode(status, forKey: .status)
         try container.encode(format, forKey: .format)
         try container.encode(content, forKey: .content)
+        try container.encode(pdfUrl, forKey: .pdfUrl)
+        try container.encode(webUrl, forKey: .webUrl)
     }
 }
 
+
+@available(iOS 13, tvOS 13, watchOS 6, macOS 10.15, *)
+extension V2Transcript: Identifiable {}

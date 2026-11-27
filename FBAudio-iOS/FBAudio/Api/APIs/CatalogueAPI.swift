@@ -16,13 +16,14 @@ open class CatalogueAPI {
      A named, curated collection page
      
      - parameter slug: (path) The lowercase hyphenated slug from the website&#39;s &#x60;/collection/&lt;slug&gt;&#x60; URL. 
+     - parameter sort: (query) Leave it out for the list&#39;s own order. (optional)
      - parameter page: (query)  (optional, default to 1)
      - parameter pageSize: (query)  (optional, default to 24)
      - returns: V2CollectionPage
      */
     @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
-    open class func getCollection(slug: String, page: Int? = nil, pageSize: Int? = nil) async throws -> V2CollectionPage {
-        return try await getCollectionWithRequestBuilder(slug: slug, page: page, pageSize: pageSize).execute().body
+    open class func getCollection(slug: String, sort: V2TalkSort? = nil, page: Int? = nil, pageSize: Int? = nil) async throws -> V2CollectionPage {
+        return try await getCollectionWithRequestBuilder(slug: slug, sort: sort, page: page, pageSize: pageSize).execute().body
     }
 
     /**
@@ -35,11 +36,12 @@ open class CatalogueAPI {
        - type: http
        - name: bearer
      - parameter slug: (path) The lowercase hyphenated slug from the website&#39;s &#x60;/collection/&lt;slug&gt;&#x60; URL. 
+     - parameter sort: (query) Leave it out for the list&#39;s own order. (optional)
      - parameter page: (query)  (optional, default to 1)
      - parameter pageSize: (query)  (optional, default to 24)
      - returns: RequestBuilder<V2CollectionPage> 
      */
-    open class func getCollectionWithRequestBuilder(slug: String, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2CollectionPage> {
+    open class func getCollectionWithRequestBuilder(slug: String, sort: V2TalkSort? = nil, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2CollectionPage> {
         var localVariablePath = "/collections/{slug}"
         let slugPreEscape = "\(APIHelper.mapValueToPathItem(slug))"
         let slugPostEscape = slugPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -49,6 +51,7 @@ open class CatalogueAPI {
 
         var localVariableUrlComponents = URLComponents(string: localVariableURLString)
         let localVariableQueryParameters: [String: (wrappedValue: Any?, isExplode: Bool)] = [
+            "sort": (wrappedValue: sort?.encodeToJSON(), isExplode: true),
             "page": (wrappedValue: page?.encodeToJSON(), isExplode: true),
             "pageSize": (wrappedValue: pageSize?.encodeToJSON(), isExplode: true),
         ]
@@ -66,21 +69,23 @@ open class CatalogueAPI {
     }
 
     /**
-     A site-defined list (latest, popular, introductions, series lists, Order talks)
+     A site-defined list (latest, popular, introductions, remastered, series lists, Order talks)
      
      - parameter kind: (path)  
+     - parameter languages: (query) The app&#39;s \&quot;Talk languages\&quot;: talks in any of these ISO 639-1 codes (as listed by &#x60;/meta&#x60;), comma-separated. A talk matches on its ListItem &#x60;language&#x60;, so untagged talks match &#x60;en&#x60;. Only talks are filtered; on search, series, speakers, places and collections are not. Leave it out for every language.  (optional)
      - parameter page: (query)  (optional, default to 1)
      - parameter pageSize: (query)  (optional, default to 24)
      - returns: V2ListItemPage
      */
     @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
-    open class func getList(kind: V2ListKind, page: Int? = nil, pageSize: Int? = nil) async throws -> V2ListItemPage {
-        return try await getListWithRequestBuilder(kind: kind, page: page, pageSize: pageSize).execute().body
+    open class func getList(kind: V2ListKind, languages: [String]? = nil, page: Int? = nil, pageSize: Int? = nil) async throws -> V2ListItemPage {
+        return try await getListWithRequestBuilder(kind: kind, languages: languages, page: page, pageSize: pageSize).execute().body
     }
 
     /**
-     A site-defined list (latest, popular, introductions, series lists, Order talks)
+     A site-defined list (latest, popular, introductions, remastered, series lists, Order talks)
      - GET /lists/{kind}
+     - `languages` applies to `latest`, `popular`, `introductions`, `meditation` and `remastered`; on any other list it is a 400. A filtered list keeps the unfiltered list's cap, so `latest` in German is still up to the newest 95 German talks, not the German talks among the newest 95. `latest` with `languages` is the Explore tab's \"New on FBA\". 
      - API Key:
        - type: apiKey X-FBA-Client (HEADER)
        - name: clientKey
@@ -88,11 +93,12 @@ open class CatalogueAPI {
        - type: http
        - name: bearer
      - parameter kind: (path)  
+     - parameter languages: (query) The app&#39;s \&quot;Talk languages\&quot;: talks in any of these ISO 639-1 codes (as listed by &#x60;/meta&#x60;), comma-separated. A talk matches on its ListItem &#x60;language&#x60;, so untagged talks match &#x60;en&#x60;. Only talks are filtered; on search, series, speakers, places and collections are not. Leave it out for every language.  (optional)
      - parameter page: (query)  (optional, default to 1)
      - parameter pageSize: (query)  (optional, default to 24)
      - returns: RequestBuilder<V2ListItemPage> 
      */
-    open class func getListWithRequestBuilder(kind: V2ListKind, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2ListItemPage> {
+    open class func getListWithRequestBuilder(kind: V2ListKind, languages: [String]? = nil, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2ListItemPage> {
         var localVariablePath = "/lists/{kind}"
         let kindPreEscape = "\(APIHelper.mapValueToPathItem(kind))"
         let kindPostEscape = kindPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -102,6 +108,7 @@ open class CatalogueAPI {
 
         var localVariableUrlComponents = URLComponents(string: localVariableURLString)
         let localVariableQueryParameters: [String: (wrappedValue: Any?, isExplode: Bool)] = [
+            "languages": (wrappedValue: languages?.encodeToJSON(), isExplode: false),
             "page": (wrappedValue: page?.encodeToJSON(), isExplode: true),
             "pageSize": (wrappedValue: pageSize?.encodeToJSON(), isExplode: true),
         ]
@@ -338,41 +345,45 @@ open class CatalogueAPI {
     }
 
     /**
-     Transcript of a talk
+     A transcript or other text, with or without a talk
      
-     - parameter catNum: (path) Catalogue number 
-     - parameter v: (query) Visibility token for an unlisted talk, exactly as on the website&#39;s link. Pass it to the talk&#39;s transcript and related talks too. (optional)
+     - parameter id: (path) The text&#39;s id (&#x60;ListItem.id&#x60; of a &#x60;text&#x60; result), e.g. &#x60;087&#x60;, &#x60;SEM087&#x60;, &#x60;FBA102&#x60;. A one- or two-digit number is padded, so &#x60;87&#x60; is &#x60;087&#x60;.  
      - parameter format: (query)  (optional)
+     - parameter q: (query) The search the reader was opened from. With &#x60;format&#x3D;html&#x60;, every whole-word match of its words and quoted phrases is wrapped in &#x60;&lt;mark&gt;&#x60;, as transcript search matched them, for the find bar (\&quot;2 of 6\&quot;). Ignored for &#x60;format&#x3D;text&#x60;.  (optional)
      - returns: V2Transcript
      */
     @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
-    open class func getTranscript(catNum: String, v: String? = nil, format: V2TranscriptFormat? = nil) async throws -> V2Transcript {
-        return try await getTranscriptWithRequestBuilder(catNum: catNum, v: v, format: format).execute().body
+    open class func getText(id: String, format: V2TranscriptFormat? = nil, q: String? = nil) async throws -> V2Transcript {
+        return try await getTextWithRequestBuilder(id: id, format: format, q: q).execute().body
     }
 
     /**
-     Transcript of a talk
-     - GET /talks/{catNum}/transcript
+     A transcript or other text, with or without a talk
+     - GET /texts/{id}
+     - The transcript reader's one call, for every text a transcript search returns: talk transcripts, seminar transcripts (most have no recording) and papers. `talk` is set when the text transcribes a talk the caller can see, for Listen; without it, Read aloud is the play option. Every one of Sangharakshita's seminar transcripts is Order-only, for reading and for searching, as is any text of an Order-only talk: a caller without the Order role gets 403 `orderOnly` with the text as `error.item`. 
      - API Key:
        - type: apiKey X-FBA-Client (HEADER)
        - name: clientKey
-     - parameter catNum: (path) Catalogue number 
-     - parameter v: (query) Visibility token for an unlisted talk, exactly as on the website&#39;s link. Pass it to the talk&#39;s transcript and related talks too. (optional)
+     - Bearer Token:
+       - type: http
+       - name: bearer
+     - parameter id: (path) The text&#39;s id (&#x60;ListItem.id&#x60; of a &#x60;text&#x60; result), e.g. &#x60;087&#x60;, &#x60;SEM087&#x60;, &#x60;FBA102&#x60;. A one- or two-digit number is padded, so &#x60;87&#x60; is &#x60;087&#x60;.  
      - parameter format: (query)  (optional)
+     - parameter q: (query) The search the reader was opened from. With &#x60;format&#x3D;html&#x60;, every whole-word match of its words and quoted phrases is wrapped in &#x60;&lt;mark&gt;&#x60;, as transcript search matched them, for the find bar (\&quot;2 of 6\&quot;). Ignored for &#x60;format&#x3D;text&#x60;.  (optional)
      - returns: RequestBuilder<V2Transcript> 
      */
-    open class func getTranscriptWithRequestBuilder(catNum: String, v: String? = nil, format: V2TranscriptFormat? = nil) -> RequestBuilder<V2Transcript> {
-        var localVariablePath = "/talks/{catNum}/transcript"
-        let catNumPreEscape = "\(APIHelper.mapValueToPathItem(catNum))"
-        let catNumPostEscape = catNumPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
-        localVariablePath = localVariablePath.replacingOccurrences(of: "{catNum}", with: catNumPostEscape, options: .literal, range: nil)
+    open class func getTextWithRequestBuilder(id: String, format: V2TranscriptFormat? = nil, q: String? = nil) -> RequestBuilder<V2Transcript> {
+        var localVariablePath = "/texts/{id}"
+        let idPreEscape = "\(APIHelper.mapValueToPathItem(id))"
+        let idPostEscape = idPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{id}", with: idPostEscape, options: .literal, range: nil)
         let localVariableURLString = FBAApiAPI.basePath + localVariablePath
         let localVariableParameters: [String: Any]? = nil
 
         var localVariableUrlComponents = URLComponents(string: localVariableURLString)
         let localVariableQueryParameters: [String: (wrappedValue: Any?, isExplode: Bool)] = [
-            "v": (wrappedValue: v?.encodeToJSON(), isExplode: true),
             "format": (wrappedValue: format?.encodeToJSON(), isExplode: true),
+            "q": (wrappedValue: q?.encodeToJSON(), isExplode: true),
         ]
         localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems(localVariableQueryParameters)
 
@@ -388,16 +399,123 @@ open class CatalogueAPI {
     }
 
     /**
+     Transcript of a talk
+     
+     - parameter catNum: (path) Catalogue number 
+     - parameter v: (query) Visibility token for an unlisted talk, exactly as on the website&#39;s link. Pass it to the talk&#39;s transcript and related talks too. (optional)
+     - parameter format: (query)  (optional)
+     - parameter q: (query) The search the reader was opened from. With &#x60;format&#x3D;html&#x60;, every whole-word match of its words and quoted phrases is wrapped in &#x60;&lt;mark&gt;&#x60;, as transcript search matched them, for the find bar (\&quot;2 of 6\&quot;). Ignored for &#x60;format&#x3D;text&#x60;.  (optional)
+     - returns: V2Transcript
+     */
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    open class func getTranscript(catNum: String, v: String? = nil, format: V2TranscriptFormat? = nil, q: String? = nil) async throws -> V2Transcript {
+        return try await getTranscriptWithRequestBuilder(catNum: catNum, v: v, format: format, q: q).execute().body
+    }
+
+    /**
+     Transcript of a talk
+     - GET /talks/{catNum}/transcript
+     - The same `Transcript` as `/texts/{id}`, found from the talk. A transcript that is Order-only for the caller answers 404 here, as `transcriptAvailable` says. 
+     - API Key:
+       - type: apiKey X-FBA-Client (HEADER)
+       - name: clientKey
+     - Bearer Token:
+       - type: http
+       - name: bearer
+     - parameter catNum: (path) Catalogue number 
+     - parameter v: (query) Visibility token for an unlisted talk, exactly as on the website&#39;s link. Pass it to the talk&#39;s transcript and related talks too. (optional)
+     - parameter format: (query)  (optional)
+     - parameter q: (query) The search the reader was opened from. With &#x60;format&#x3D;html&#x60;, every whole-word match of its words and quoted phrases is wrapped in &#x60;&lt;mark&gt;&#x60;, as transcript search matched them, for the find bar (\&quot;2 of 6\&quot;). Ignored for &#x60;format&#x3D;text&#x60;.  (optional)
+     - returns: RequestBuilder<V2Transcript> 
+     */
+    open class func getTranscriptWithRequestBuilder(catNum: String, v: String? = nil, format: V2TranscriptFormat? = nil, q: String? = nil) -> RequestBuilder<V2Transcript> {
+        var localVariablePath = "/talks/{catNum}/transcript"
+        let catNumPreEscape = "\(APIHelper.mapValueToPathItem(catNum))"
+        let catNumPostEscape = catNumPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{catNum}", with: catNumPostEscape, options: .literal, range: nil)
+        let localVariableURLString = FBAApiAPI.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        let localVariableQueryParameters: [String: (wrappedValue: Any?, isExplode: Bool)] = [
+            "v": (wrappedValue: v?.encodeToJSON(), isExplode: true),
+            "format": (wrappedValue: format?.encodeToJSON(), isExplode: true),
+            "q": (wrappedValue: q?.encodeToJSON(), isExplode: true),
+        ]
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems(localVariableQueryParameters)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<V2Transcript>.Type = FBAApiAPI.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
+     The curated collections (the app's Themes), A-Z
+     
+     - parameter q: (query) Case-insensitive name filter (optional)
+     - parameter page: (query)  (optional, default to 1)
+     - parameter pageSize: (query) Index listings allow up to 1000 because they are small and the apps fetch them whole for A-Z lists and local name matching (server-side search is not typo-tolerant, so the clients keep their own fuzzy layer over the full index). Talk lists keep the 100 cap. The default stays 24, as on every other list, so a client that omits &#x60;pageSize&#x60; pages the same way everywhere; send &#x60;pageSize&#x3D;1000&#x60; to fetch an index whole.  (optional, default to 24)
+     - returns: V2ListItemPage
+     */
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    open class func listCollections(q: String? = nil, page: Int? = nil, pageSize: Int? = nil) async throws -> V2ListItemPage {
+        return try await listCollectionsWithRequestBuilder(q: q, page: page, pageSize: pageSize).execute().body
+    }
+
+    /**
+     The curated collections (the app's Themes), A-Z
+     - GET /collections
+     - Every collection the website's menus link to, once each. The site has no other list of them. Each item's `talkCount` is the number of talks the caller can see in it. How they nest is on each `CollectionPage` (`parent`, `children`). 
+     - API Key:
+       - type: apiKey X-FBA-Client (HEADER)
+       - name: clientKey
+     - parameter q: (query) Case-insensitive name filter (optional)
+     - parameter page: (query)  (optional, default to 1)
+     - parameter pageSize: (query) Index listings allow up to 1000 because they are small and the apps fetch them whole for A-Z lists and local name matching (server-side search is not typo-tolerant, so the clients keep their own fuzzy layer over the full index). Talk lists keep the 100 cap. The default stays 24, as on every other list, so a client that omits &#x60;pageSize&#x60; pages the same way everywhere; send &#x60;pageSize&#x3D;1000&#x60; to fetch an index whole.  (optional, default to 24)
+     - returns: RequestBuilder<V2ListItemPage> 
+     */
+    open class func listCollectionsWithRequestBuilder(q: String? = nil, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2ListItemPage> {
+        let localVariablePath = "/collections"
+        let localVariableURLString = FBAApiAPI.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        let localVariableQueryParameters: [String: (wrappedValue: Any?, isExplode: Bool)] = [
+            "q": (wrappedValue: q?.encodeToJSON(), isExplode: true),
+            "page": (wrappedValue: page?.encodeToJSON(), isExplode: true),
+            "pageSize": (wrappedValue: pageSize?.encodeToJSON(), isExplode: true),
+        ]
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems(localVariableQueryParameters)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<V2ListItemPage>.Type = FBAApiAPI.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
      Talks in a genre
      
      - parameter slug: (path) The genre&#39;s name exactly as the website&#39;s &#x60;/browse?th&#x3D;&#x60; URL carries it. Genres are the raw table; themes are the curated subset. 
+     - parameter sort: (query) Leave it out for the list&#39;s own order. (optional)
      - parameter page: (query)  (optional, default to 1)
      - parameter pageSize: (query)  (optional, default to 24)
      - returns: V2ListItemPage
      */
     @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
-    open class func listGenreTalks(slug: String, page: Int? = nil, pageSize: Int? = nil) async throws -> V2ListItemPage {
-        return try await listGenreTalksWithRequestBuilder(slug: slug, page: page, pageSize: pageSize).execute().body
+    open class func listGenreTalks(slug: String, sort: V2TalkSort? = nil, page: Int? = nil, pageSize: Int? = nil) async throws -> V2ListItemPage {
+        return try await listGenreTalksWithRequestBuilder(slug: slug, sort: sort, page: page, pageSize: pageSize).execute().body
     }
 
     /**
@@ -408,11 +526,12 @@ open class CatalogueAPI {
        - type: apiKey X-FBA-Client (HEADER)
        - name: clientKey
      - parameter slug: (path) The genre&#39;s name exactly as the website&#39;s &#x60;/browse?th&#x3D;&#x60; URL carries it. Genres are the raw table; themes are the curated subset. 
+     - parameter sort: (query) Leave it out for the list&#39;s own order. (optional)
      - parameter page: (query)  (optional, default to 1)
      - parameter pageSize: (query)  (optional, default to 24)
      - returns: RequestBuilder<V2ListItemPage> 
      */
-    open class func listGenreTalksWithRequestBuilder(slug: String, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2ListItemPage> {
+    open class func listGenreTalksWithRequestBuilder(slug: String, sort: V2TalkSort? = nil, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2ListItemPage> {
         var localVariablePath = "/genres/{slug}/talks"
         let slugPreEscape = "\(APIHelper.mapValueToPathItem(slug))"
         let slugPostEscape = slugPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -422,6 +541,7 @@ open class CatalogueAPI {
 
         var localVariableUrlComponents = URLComponents(string: localVariableURLString)
         let localVariableQueryParameters: [String: (wrappedValue: Any?, isExplode: Bool)] = [
+            "sort": (wrappedValue: sort?.encodeToJSON(), isExplode: true),
             "page": (wrappedValue: page?.encodeToJSON(), isExplode: true),
             "pageSize": (wrappedValue: pageSize?.encodeToJSON(), isExplode: true),
         ]
@@ -490,13 +610,14 @@ open class CatalogueAPI {
      Talks in a language
      
      - parameter code: (path) ISO 639-1 code, as listed by &#x60;/meta&#x60;. 
+     - parameter sort: (query) Leave it out for the list&#39;s own order. (optional)
      - parameter page: (query)  (optional, default to 1)
      - parameter pageSize: (query)  (optional, default to 24)
      - returns: V2ListItemPage
      */
     @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
-    open class func listLanguageTalks(code: String, page: Int? = nil, pageSize: Int? = nil) async throws -> V2ListItemPage {
-        return try await listLanguageTalksWithRequestBuilder(code: code, page: page, pageSize: pageSize).execute().body
+    open class func listLanguageTalks(code: String, sort: V2TalkSort? = nil, page: Int? = nil, pageSize: Int? = nil) async throws -> V2ListItemPage {
+        return try await listLanguageTalksWithRequestBuilder(code: code, sort: sort, page: page, pageSize: pageSize).execute().body
     }
 
     /**
@@ -506,11 +627,12 @@ open class CatalogueAPI {
        - type: apiKey X-FBA-Client (HEADER)
        - name: clientKey
      - parameter code: (path) ISO 639-1 code, as listed by &#x60;/meta&#x60;. 
+     - parameter sort: (query) Leave it out for the list&#39;s own order. (optional)
      - parameter page: (query)  (optional, default to 1)
      - parameter pageSize: (query)  (optional, default to 24)
      - returns: RequestBuilder<V2ListItemPage> 
      */
-    open class func listLanguageTalksWithRequestBuilder(code: String, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2ListItemPage> {
+    open class func listLanguageTalksWithRequestBuilder(code: String, sort: V2TalkSort? = nil, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2ListItemPage> {
         var localVariablePath = "/languages/{code}/talks"
         let codePreEscape = "\(APIHelper.mapValueToPathItem(code))"
         let codePostEscape = codePreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -520,6 +642,7 @@ open class CatalogueAPI {
 
         var localVariableUrlComponents = URLComponents(string: localVariableURLString)
         let localVariableQueryParameters: [String: (wrappedValue: Any?, isExplode: Bool)] = [
+            "sort": (wrappedValue: sort?.encodeToJSON(), isExplode: true),
             "page": (wrappedValue: page?.encodeToJSON(), isExplode: true),
             "pageSize": (wrappedValue: pageSize?.encodeToJSON(), isExplode: true),
         ]
@@ -540,13 +663,14 @@ open class CatalogueAPI {
      Talks recorded at a place
      
      - parameter slug: (path) The place&#39;s name with spaces replaced by underscores, as the website&#39;s &#x60;/browse?p&#x3D;&#x60; URL carries it (&#x60;TalkPanel::processPlaceName&#x60;). 
+     - parameter sort: (query) Leave it out for the list&#39;s own order. (optional)
      - parameter page: (query)  (optional, default to 1)
      - parameter pageSize: (query)  (optional, default to 24)
      - returns: V2ListItemPage
      */
     @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
-    open class func listPlaceTalks(slug: String, page: Int? = nil, pageSize: Int? = nil) async throws -> V2ListItemPage {
-        return try await listPlaceTalksWithRequestBuilder(slug: slug, page: page, pageSize: pageSize).execute().body
+    open class func listPlaceTalks(slug: String, sort: V2TalkSort? = nil, page: Int? = nil, pageSize: Int? = nil) async throws -> V2ListItemPage {
+        return try await listPlaceTalksWithRequestBuilder(slug: slug, sort: sort, page: page, pageSize: pageSize).execute().body
     }
 
     /**
@@ -556,11 +680,12 @@ open class CatalogueAPI {
        - type: apiKey X-FBA-Client (HEADER)
        - name: clientKey
      - parameter slug: (path) The place&#39;s name with spaces replaced by underscores, as the website&#39;s &#x60;/browse?p&#x3D;&#x60; URL carries it (&#x60;TalkPanel::processPlaceName&#x60;). 
+     - parameter sort: (query) Leave it out for the list&#39;s own order. (optional)
      - parameter page: (query)  (optional, default to 1)
      - parameter pageSize: (query)  (optional, default to 24)
      - returns: RequestBuilder<V2ListItemPage> 
      */
-    open class func listPlaceTalksWithRequestBuilder(slug: String, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2ListItemPage> {
+    open class func listPlaceTalksWithRequestBuilder(slug: String, sort: V2TalkSort? = nil, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2ListItemPage> {
         var localVariablePath = "/places/{slug}/talks"
         let slugPreEscape = "\(APIHelper.mapValueToPathItem(slug))"
         let slugPostEscape = slugPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -570,6 +695,7 @@ open class CatalogueAPI {
 
         var localVariableUrlComponents = URLComponents(string: localVariableURLString)
         let localVariableQueryParameters: [String: (wrappedValue: Any?, isExplode: Bool)] = [
+            "sort": (wrappedValue: sort?.encodeToJSON(), isExplode: true),
             "page": (wrappedValue: page?.encodeToJSON(), isExplode: true),
             "pageSize": (wrappedValue: pageSize?.encodeToJSON(), isExplode: true),
         ]
@@ -688,7 +814,7 @@ open class CatalogueAPI {
     }
 
     /**
-     Talks by a speaker
+     Series by a speaker, the most recent first
      
      - parameter slug: (path) The speaker&#39;s name exactly as the website&#39;s &#x60;/browse?s&#x3D;&#x60; URL carries it (&#x60;TalkPanel::createFromSpeakerData&#x60;). 
      - parameter page: (query)  (optional, default to 1)
@@ -696,8 +822,63 @@ open class CatalogueAPI {
      - returns: V2ListItemPage
      */
     @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
-    open class func listSpeakerTalks(slug: String, page: Int? = nil, pageSize: Int? = nil) async throws -> V2ListItemPage {
-        return try await listSpeakerTalksWithRequestBuilder(slug: slug, page: page, pageSize: pageSize).execute().body
+    open class func listSpeakerSeries(slug: String, page: Int? = nil, pageSize: Int? = nil) async throws -> V2ListItemPage {
+        return try await listSpeakerSeriesWithRequestBuilder(slug: slug, page: page, pageSize: pageSize).execute().body
+    }
+
+    /**
+     Series by a speaker, the most recent first
+     - GET /speakers/{slug}/series
+     - The series the site credits to this speaker (`Speaker.seriesCount` of them). A series by several speakers is credited to \"Various\" on the site and is not listed here; its talks are in `/speakers/{slug}/talks`. 
+     - API Key:
+       - type: apiKey X-FBA-Client (HEADER)
+       - name: clientKey
+     - Bearer Token:
+       - type: http
+       - name: bearer
+     - parameter slug: (path) The speaker&#39;s name exactly as the website&#39;s &#x60;/browse?s&#x3D;&#x60; URL carries it (&#x60;TalkPanel::createFromSpeakerData&#x60;). 
+     - parameter page: (query)  (optional, default to 1)
+     - parameter pageSize: (query)  (optional, default to 24)
+     - returns: RequestBuilder<V2ListItemPage> 
+     */
+    open class func listSpeakerSeriesWithRequestBuilder(slug: String, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2ListItemPage> {
+        var localVariablePath = "/speakers/{slug}/series"
+        let slugPreEscape = "\(APIHelper.mapValueToPathItem(slug))"
+        let slugPostEscape = slugPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{slug}", with: slugPostEscape, options: .literal, range: nil)
+        let localVariableURLString = FBAApiAPI.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        let localVariableQueryParameters: [String: (wrappedValue: Any?, isExplode: Bool)] = [
+            "page": (wrappedValue: page?.encodeToJSON(), isExplode: true),
+            "pageSize": (wrappedValue: pageSize?.encodeToJSON(), isExplode: true),
+        ]
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems(localVariableQueryParameters)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<V2ListItemPage>.Type = FBAApiAPI.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
+     Talks by a speaker
+     
+     - parameter slug: (path) The speaker&#39;s name exactly as the website&#39;s &#x60;/browse?s&#x3D;&#x60; URL carries it (&#x60;TalkPanel::createFromSpeakerData&#x60;). 
+     - parameter sort: (query) Leave it out for the list&#39;s own order. (optional)
+     - parameter page: (query)  (optional, default to 1)
+     - parameter pageSize: (query)  (optional, default to 24)
+     - returns: V2ListItemPage
+     */
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    open class func listSpeakerTalks(slug: String, sort: V2TalkSort? = nil, page: Int? = nil, pageSize: Int? = nil) async throws -> V2ListItemPage {
+        return try await listSpeakerTalksWithRequestBuilder(slug: slug, sort: sort, page: page, pageSize: pageSize).execute().body
     }
 
     /**
@@ -707,11 +888,12 @@ open class CatalogueAPI {
        - type: apiKey X-FBA-Client (HEADER)
        - name: clientKey
      - parameter slug: (path) The speaker&#39;s name exactly as the website&#39;s &#x60;/browse?s&#x3D;&#x60; URL carries it (&#x60;TalkPanel::createFromSpeakerData&#x60;). 
+     - parameter sort: (query) Leave it out for the list&#39;s own order. (optional)
      - parameter page: (query)  (optional, default to 1)
      - parameter pageSize: (query)  (optional, default to 24)
      - returns: RequestBuilder<V2ListItemPage> 
      */
-    open class func listSpeakerTalksWithRequestBuilder(slug: String, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2ListItemPage> {
+    open class func listSpeakerTalksWithRequestBuilder(slug: String, sort: V2TalkSort? = nil, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2ListItemPage> {
         var localVariablePath = "/speakers/{slug}/talks"
         let slugPreEscape = "\(APIHelper.mapValueToPathItem(slug))"
         let slugPostEscape = slugPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -721,6 +903,7 @@ open class CatalogueAPI {
 
         var localVariableUrlComponents = URLComponents(string: localVariableURLString)
         let localVariableQueryParameters: [String: (wrappedValue: Any?, isExplode: Bool)] = [
+            "sort": (wrappedValue: sort?.encodeToJSON(), isExplode: true),
             "page": (wrappedValue: page?.encodeToJSON(), isExplode: true),
             "pageSize": (wrappedValue: pageSize?.encodeToJSON(), isExplode: true),
         ]
@@ -789,13 +972,14 @@ open class CatalogueAPI {
      Talks in a theme
      
      - parameter slug: (path) The theme&#39;s name exactly as the website&#39;s &#x60;/browse?th&#x3D;&#x60; URL carries it (&#x60;TalkPanel::createFromThemeData&#x60;). 
+     - parameter sort: (query) Leave it out for the list&#39;s own order. (optional)
      - parameter page: (query)  (optional, default to 1)
      - parameter pageSize: (query)  (optional, default to 24)
      - returns: V2ListItemPage
      */
     @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
-    open class func listThemeTalks(slug: String, page: Int? = nil, pageSize: Int? = nil) async throws -> V2ListItemPage {
-        return try await listThemeTalksWithRequestBuilder(slug: slug, page: page, pageSize: pageSize).execute().body
+    open class func listThemeTalks(slug: String, sort: V2TalkSort? = nil, page: Int? = nil, pageSize: Int? = nil) async throws -> V2ListItemPage {
+        return try await listThemeTalksWithRequestBuilder(slug: slug, sort: sort, page: page, pageSize: pageSize).execute().body
     }
 
     /**
@@ -805,11 +989,12 @@ open class CatalogueAPI {
        - type: apiKey X-FBA-Client (HEADER)
        - name: clientKey
      - parameter slug: (path) The theme&#39;s name exactly as the website&#39;s &#x60;/browse?th&#x3D;&#x60; URL carries it (&#x60;TalkPanel::createFromThemeData&#x60;). 
+     - parameter sort: (query) Leave it out for the list&#39;s own order. (optional)
      - parameter page: (query)  (optional, default to 1)
      - parameter pageSize: (query)  (optional, default to 24)
      - returns: RequestBuilder<V2ListItemPage> 
      */
-    open class func listThemeTalksWithRequestBuilder(slug: String, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2ListItemPage> {
+    open class func listThemeTalksWithRequestBuilder(slug: String, sort: V2TalkSort? = nil, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2ListItemPage> {
         var localVariablePath = "/themes/{slug}/talks"
         let slugPreEscape = "\(APIHelper.mapValueToPathItem(slug))"
         let slugPostEscape = slugPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -819,6 +1004,7 @@ open class CatalogueAPI {
 
         var localVariableUrlComponents = URLComponents(string: localVariableURLString)
         let localVariableQueryParameters: [String: (wrappedValue: Any?, isExplode: Bool)] = [
+            "sort": (wrappedValue: sort?.encodeToJSON(), isExplode: true),
             "page": (wrappedValue: page?.encodeToJSON(), isExplode: true),
             "pageSize": (wrappedValue: pageSize?.encodeToJSON(), isExplode: true),
         ]
@@ -836,7 +1022,7 @@ open class CatalogueAPI {
     }
 
     /**
-     Curated themes (the menu's list, not the raw genre table)
+     The genre tags talks carry, with talk counts
      
      - parameter page: (query)  (optional, default to 1)
      - parameter pageSize: (query) Index listings allow up to 1000 because they are small and the apps fetch them whole for A-Z lists and local name matching (server-side search is not typo-tolerant, so the clients keep their own fuzzy layer over the full index). Talk lists keep the 100 cap. The default stays 24, as on every other list, so a client that omits &#x60;pageSize&#x60; pages the same way everywhere; send &#x60;pageSize&#x3D;1000&#x60; to fetch an index whole.  (optional, default to 24)
@@ -848,8 +1034,9 @@ open class CatalogueAPI {
     }
 
     /**
-     Curated themes (the menu's list, not the raw genre table)
+     The genre tags talks carry, with talk counts
      - GET /themes
+     - Despite the name, these are tags, not the app's Themes: those are the curated collections in `/collections`. Kept for the browse-by-tag screens. 
      - API Key:
        - type: apiKey X-FBA-Client (HEADER)
        - name: clientKey
@@ -884,13 +1071,14 @@ open class CatalogueAPI {
      Talks from a year
      
      - parameter year: (path)  
+     - parameter sort: (query) Leave it out for the list&#39;s own order. (optional)
      - parameter page: (query)  (optional, default to 1)
      - parameter pageSize: (query)  (optional, default to 24)
      - returns: V2ListItemPage
      */
     @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
-    open class func listYearTalks(year: Int, page: Int? = nil, pageSize: Int? = nil) async throws -> V2ListItemPage {
-        return try await listYearTalksWithRequestBuilder(year: year, page: page, pageSize: pageSize).execute().body
+    open class func listYearTalks(year: Int, sort: V2TalkSort? = nil, page: Int? = nil, pageSize: Int? = nil) async throws -> V2ListItemPage {
+        return try await listYearTalksWithRequestBuilder(year: year, sort: sort, page: page, pageSize: pageSize).execute().body
     }
 
     /**
@@ -900,11 +1088,12 @@ open class CatalogueAPI {
        - type: apiKey X-FBA-Client (HEADER)
        - name: clientKey
      - parameter year: (path)  
+     - parameter sort: (query) Leave it out for the list&#39;s own order. (optional)
      - parameter page: (query)  (optional, default to 1)
      - parameter pageSize: (query)  (optional, default to 24)
      - returns: RequestBuilder<V2ListItemPage> 
      */
-    open class func listYearTalksWithRequestBuilder(year: Int, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2ListItemPage> {
+    open class func listYearTalksWithRequestBuilder(year: Int, sort: V2TalkSort? = nil, page: Int? = nil, pageSize: Int? = nil) -> RequestBuilder<V2ListItemPage> {
         var localVariablePath = "/years/{year}/talks"
         let yearPreEscape = "\(APIHelper.mapValueToPathItem(year))"
         let yearPostEscape = yearPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -914,6 +1103,7 @@ open class CatalogueAPI {
 
         var localVariableUrlComponents = URLComponents(string: localVariableURLString)
         let localVariableQueryParameters: [String: (wrappedValue: Any?, isExplode: Bool)] = [
+            "sort": (wrappedValue: sort?.encodeToJSON(), isExplode: true),
             "page": (wrappedValue: page?.encodeToJSON(), isExplode: true),
             "pageSize": (wrappedValue: pageSize?.encodeToJSON(), isExplode: true),
         ]

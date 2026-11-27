@@ -14,18 +14,23 @@ public struct V2CollectionPage: Codable, JSONEncodable, Hashable {
 
     public var slug: String
     public var title: String
+    public var parent: V2CollectionRef?
     public var descriptionText: String?
     public var descriptionHtml: String?
     public var image: String?
+    /** Its sub-collections, in the site's menu order: a top-level page shows these as tiles (\"8 collections\"), and `items` are then all of its talks. Empty for a sub-collection. `parent` is set on a sub-collection, for its \"In Meditation & mindfulness\" link. Both come from the menus: a menu group with an \"all …\" collection makes that collection the parent of the group's other collections.  */
+    public var children: [V2ListItem]
     public var items: [V2ListItem]
     public var paging: V2Paging
 
-    public init(slug: String, title: String, descriptionText: String?, descriptionHtml: String?, image: String?, items: [V2ListItem], paging: V2Paging) {
+    public init(slug: String, title: String, parent: V2CollectionRef? = nil, descriptionText: String?, descriptionHtml: String?, image: String?, children: [V2ListItem], items: [V2ListItem], paging: V2Paging) {
         self.slug = slug
         self.title = title
+        self.parent = parent
         self.descriptionText = descriptionText
         self.descriptionHtml = descriptionHtml
         self.image = image
+        self.children = children
         self.items = items
         self.paging = paging
     }
@@ -33,9 +38,11 @@ public struct V2CollectionPage: Codable, JSONEncodable, Hashable {
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case slug
         case title
+        case parent
         case descriptionText
         case descriptionHtml
         case image
+        case children
         case items
         case paging
     }
@@ -46,9 +53,11 @@ public struct V2CollectionPage: Codable, JSONEncodable, Hashable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(slug, forKey: .slug)
         try container.encode(title, forKey: .title)
+        try container.encodeIfPresent(parent, forKey: .parent)
         try container.encode(descriptionText, forKey: .descriptionText)
         try container.encode(descriptionHtml, forKey: .descriptionHtml)
         try container.encode(image, forKey: .image)
+        try container.encode(children, forKey: .children)
         try container.encode(items, forKey: .items)
         try container.encode(paging, forKey: .paging)
     }

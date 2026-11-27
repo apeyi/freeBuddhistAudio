@@ -22,8 +22,9 @@ class BearerInterceptor(private val tokenStore: TokenStore) : Interceptor {
 
 /**
  * On a 401, refreshes the access token once (rotating refresh token) and retries.
- * If the refresh fails the session is cleared (the user is signed out). Skips the
- * token endpoint and bails after one attempt so it can't loop.
+ * If the server refuses the refresh the session is over and the user is signed out;
+ * a network error leaves the session alone. Skips the token endpoint and bails
+ * after one attempt so it can't loop.
  */
 class TokenAuthenticator(
     private val tokenStore: TokenStore,
@@ -31,9 +32,11 @@ class TokenAuthenticator(
 ) : Authenticator {
     override fun authenticate(route: Route?, response: Response): Request? {
         if (response.request.isTokenEndpoint() || responseCount(response) >= 2) return null
-        if (!v2Auth.refreshBlocking()) {
-            tokenStore.clear()
-            return null
+        val sent = response.request.header("Authorization")?.removePrefix("Bearer ") ?: return null
+        when (v2Auth.refreshBlocking(sent)) {
+            V2Auth.Outcome.OK -> Unit
+            V2Auth.Outcome.REJECTED -> { tokenStore.clear(notify = true); return null }
+            V2Auth.Outcome.NETWORK -> return null
         }
         val fresh = tokenStore.accessToken() ?: return null
         return response.request.newBuilder().header("Authorization", "Bearer $fresh").build()

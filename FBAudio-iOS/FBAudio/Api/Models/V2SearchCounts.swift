@@ -17,15 +17,17 @@ public struct V2SearchCounts: Codable, JSONEncodable, Hashable {
     public var speaker: Int
     public var place: Int
     public var collection: Int
-    /** 0 until transcript search is enabled */
+    public var podcast: Int
+    /** Transcripts the caller may read */
     public var text: Int
 
-    public init(talk: Int, series: Int, speaker: Int, place: Int, collection: Int, text: Int) {
+    public init(talk: Int, series: Int, speaker: Int, place: Int, collection: Int, podcast: Int, text: Int) {
         self.talk = talk
         self.series = series
         self.speaker = speaker
         self.place = place
         self.collection = collection
+        self.podcast = podcast
         self.text = text
     }
 
@@ -35,6 +37,7 @@ public struct V2SearchCounts: Codable, JSONEncodable, Hashable {
         case speaker
         case place
         case collection
+        case podcast
         case text
     }
 
@@ -47,6 +50,7 @@ public struct V2SearchCounts: Codable, JSONEncodable, Hashable {
         try container.encode(speaker, forKey: .speaker)
         try container.encode(place, forKey: .place)
         try container.encode(collection, forKey: .collection)
+        try container.encode(podcast, forKey: .podcast)
         try container.encode(text, forKey: .text)
     }
 }

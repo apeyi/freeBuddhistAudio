@@ -83,7 +83,6 @@ fun MyFbaScreen(
     onHelpClick: () -> Unit = {},
     onExploreClick: () -> Unit = {},
     onManageAccount: () -> Unit = {},
-    onCreateAccount: () -> Unit = {},
     playerViewModel: PlayerViewModel? = null,
     viewModel: MyFbaViewModel = hiltViewModel(),
 ) {
@@ -106,7 +105,7 @@ fun MyFbaScreen(
                     if (auth.loggedIn) Avatar(auth.avatarUrl, auth.username, 40) { showAccount = true }
                 }
             }
-            if (!auth.loggedIn && FeatureFlags.AUTH) item { SignInCard(onLoginClick, onCreateAccount) }
+            if (!auth.loggedIn && FeatureFlags.AUTH) item { SignInCard(onLoginClick) }
 
             // ---- Continue listening ----
             item {
@@ -266,9 +265,13 @@ private fun Avatar(url: String, name: String, sizeDp: Int, onClick: (() -> Unit)
     }
 }
 
-/** Signed out: the sign-in card in the page tint (Dharmachakra's wording, 8 Oct). */
+/**
+ * Signed out: the sign-in card in the page tint (Dharmachakra's wording, 8 Oct).
+ * No "Create an account": if the app offered sign-up, both stores would require
+ * in-app account deletion (FBA, 16 Nov).
+ */
 @Composable
-private fun SignInCard(onSignIn: () -> Unit, onCreateAccount: () -> Unit) {
+private fun SignInCard(onSignIn: () -> Unit) {
     Column(
         Modifier.padding(horizontal = PageMargin, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.secondaryContainer).padding(18.dp),
@@ -281,10 +284,6 @@ private fun SignInCard(onSignIn: () -> Unit, onCreateAccount: () -> Unit) {
             fontSize = 15.sp, lineHeight = 21.sp, color = FbaColors.black)
         Spacer(Modifier.height(4.dp))
         FbaPrimaryButton("Sign in", onSignIn, Modifier.fillMaxWidth())
-        Text(
-            "New to FBA? Create an account", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.align(Alignment.CenterHorizontally).clickable(role = Role.Button, onClick = onCreateAccount).padding(6.dp),
-        )
     }
 }
 

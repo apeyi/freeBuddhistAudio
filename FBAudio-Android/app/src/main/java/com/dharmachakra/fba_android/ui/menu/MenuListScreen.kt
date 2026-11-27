@@ -36,7 +36,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.dharmachakra.fba_android.data.remote.FBAScraper
+import com.dharmachakra.fba_android.data.remote.BrowsePaths
 import com.dharmachakra.fba_android.data.repository.ContentRepository
 import com.dharmachakra.fba_android.domain.model.ContentSource
 import com.dharmachakra.fba_android.domain.model.MenuNode
@@ -179,7 +179,7 @@ fun MenuListScreen(
                             CollectionTile(
                                 title = "",
                                 slug = node.collectionSlug ?: node.label,
-                                imageUrl = state.images[FBAScraper.normalizeBrowsePathStatic(node.link)] ?: "",
+                                imageUrl = state.images[BrowsePaths.normalize(node.link)] ?: "",
                                 onClick = { onNodeClick(node) },
                                 modifier = Modifier
                                     .size(48.dp)

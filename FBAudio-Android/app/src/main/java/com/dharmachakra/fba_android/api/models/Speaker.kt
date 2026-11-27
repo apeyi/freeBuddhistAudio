@@ -35,6 +35,7 @@ import kotlinx.serialization.Contextual
  * @param slug 
  * @param image 
  * @param talkCount 
+ * @param seriesCount How many series `/speakers/{slug}/series` lists
  * @param languages ISO 639-1 codes this speaker has talks in
  * @param webUrl 
  */
@@ -53,6 +54,10 @@ data class Speaker (
 
     @SerialName(value = "talkCount")
     val talkCount: kotlin.Int,
+
+    /* How many series `/speakers/{slug}/series` lists */
+    @SerialName(value = "seriesCount")
+    val seriesCount: kotlin.Int,
 
     /* ISO 639-1 codes this speaker has talks in */
     @SerialName(value = "languages")

@@ -37,7 +37,6 @@ const val DONATE_URL = "https://www.freebuddhistaudio.com/donate/"
 // "forgot password" link points here); the app can't change an SSO password itself.
 /** Manage account (name, photo, password) lives on the Triratna sign-in site. */
 const val MANAGE_ACCOUNT_URL = "https://thebuddhistcentre.com/user/password"
-const val CREATE_ACCOUNT_URL = "https://thebuddhistcentre.com/user/register"
 
 @Composable
 fun NavGraph(
@@ -179,7 +178,6 @@ fun NavGraph(
                     }
                 },
                 onManageAccount = { openUrl(MANAGE_ACCOUNT_URL) },
-                onCreateAccount = { openUrl(CREATE_ACCOUNT_URL) },
                 playerViewModel = playerViewModel,
             )
         }

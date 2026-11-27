@@ -28,8 +28,8 @@ android {
         applicationId = "com.dharmachakra.fba_android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "0.10.0"
+        versionCode = 17
+        versionName = "0.11.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // FBA v2 API client key (per the API owners: identifies the app, not a secret).
         buildConfigField("String", "FBA_CLIENT_KEY", "\"${fbaLocalProps.getProperty("FBA_CLIENT_KEY", "")}\"")
@@ -135,6 +135,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
     implementation("org.jsoup:jsoup:1.17.2")
+    implementation("androidx.browser:browser:1.8.0")
     implementation("com.google.code.gson:gson:2.10.1")
     // Generated FBA v2 API client (app/src/main/java/.../api) uses kotlinx.serialization.
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")

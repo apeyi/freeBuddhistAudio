@@ -12,21 +12,26 @@ import AnyCodable
 
 public struct V2CheckpointUpdate: Codable, JSONEncodable, Hashable {
 
-    public static let timeSecondsRule = NumericRule<Int>(minimum: 0, exclusiveMinimum: false, maximum: nil, exclusiveMaximum: false, multipleOf: nil)
+    public static let timeSecondsRule = NumericRule<Int>(minimum: 0, exclusiveMinimum: false, maximum: 10000000, exclusiveMaximum: false, multipleOf: nil)
+    /** One of the talk's `tracks[].id` */
     public var trackId: String
     public var timeSeconds: Int
-    /** When the device recorded this position; compared with the stored `updatedAt`. The server clamps it to its own clock plus a small skew allowance before comparing, so a device with a wrong clock cannot pin a resume position into the future and block every later save.  */
+    /** Also mark the talk finished at `clientUpdatedAt`. Leaving it out (or `false`) never clears an earlier finish.  */
+    public var finished: Bool? = false
+    /** When the device recorded this position; compared with the stored `updatedAt`. The server clamps it to its own clock plus a small skew allowance before comparing, so a device with a wrong clock cannot pin a resume position into the future and block every later save. A time before 2020 (a reset clock) counts as now.  */
     public var clientUpdatedAt: Date
 
-    public init(trackId: String, timeSeconds: Int, clientUpdatedAt: Date) {
+    public init(trackId: String, timeSeconds: Int, finished: Bool? = false, clientUpdatedAt: Date) {
         self.trackId = trackId
         self.timeSeconds = timeSeconds
+        self.finished = finished
         self.clientUpdatedAt = clientUpdatedAt
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case trackId
         case timeSeconds
+        case finished
         case clientUpdatedAt
     }
 
@@ -36,6 +41,7 @@ public struct V2CheckpointUpdate: Codable, JSONEncodable, Hashable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(trackId, forKey: .trackId)
         try container.encode(timeSeconds, forKey: .timeSeconds)
+        try container.encodeIfPresent(finished, forKey: .finished)
         try container.encode(clientUpdatedAt, forKey: .clientUpdatedAt)
     }
 }

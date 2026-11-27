@@ -157,6 +157,8 @@ struct MyFbaScreen: View {
     }
 
     /// Signed out: the sign-in card in the page tint (Dharmachakra's wording, 8 Oct).
+    /// No "Create an account": if the app offered sign-up, both stores would require
+    /// in-app account deletion (FBA, 16 Nov).
     private var signInCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Keep your place on every device").font(.title3.weight(.bold)).foregroundStyle(FbaColors.black)
@@ -165,9 +167,6 @@ struct MyFbaScreen: View {
             Text("Order members: sign in to hear Order talks and access Sangharakshita's seminar texts.")
                 .font(.subheadline).foregroundStyle(FbaColors.black)
             FbaPrimaryButton(title: "Sign in", action: onLoginClick).padding(.top, 4)
-            Button("New to FBA? Create an account") { openURL(Self.createAccountURL) }
-                .font(.subheadline.weight(.medium)).foregroundStyle(page.deep)
-                .frame(maxWidth: .infinity).padding(.top, 2)
         }
         .padding(18)
         .background(page.tint, in: RoundedRectangle(cornerRadius: 16))
@@ -224,7 +223,6 @@ struct MyFbaScreen: View {
 
     /// Manage account (name, photo, password) lives on the Triratna sign-in site.
     static let manageAccountURL = URL(string: "https://thebuddhistcentre.com/user/password")!
-    static let createAccountURL = URL(string: "https://thebuddhistcentre.com/user/register")!
 }
 
 /// A recently listened talk as a compact row: "Speaker · Listened" once finished. The circle

@@ -163,7 +163,7 @@ class DownloadManager: ObservableObject {
 
         if transcriptOnly {
             do {
-                let text = try await FBAScraper().fetchTranscript(talk.transcriptUrl)
+                let text = try await V2Catalogue.getTranscriptText(catNum)
                 guard !text.isEmpty else { throw URLError(.cannotParseResponse) }
                 try text.write(to: transcriptFilePath(catNum: catNum), atomically: true, encoding: .utf8)
                 downloads[catNum]?.status = .complete
@@ -233,8 +233,7 @@ class DownloadManager: ObservableObject {
         // Download transcript (best-effort)
         if !talk.transcriptUrl.isEmpty {
             do {
-                let scraper = FBAScraper()
-                let text = try await scraper.fetchTranscript(talk.transcriptUrl)
+                let text = try await V2Catalogue.getTranscriptText(catNum)
                 if !text.isEmpty {
                     let transcriptPath = transcriptFilePath(catNum: catNum)
                     try text.write(to: transcriptPath, atomically: true, encoding: .utf8)

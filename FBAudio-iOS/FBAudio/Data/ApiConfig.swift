@@ -11,6 +11,8 @@ enum ApiConfig {
     static func install() {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
         FBAApiAPI.basePath = baseURL
+        // Adds the bearer token while signed in, refreshes it on a 401 and backs off on a 429.
+        FBAApiAPI.requestBuilderFactory = BearerRequestBuilderFactory()
         FBAApiAPI.customHeaders = [
             "X-FBA-Client": clientKey,
             "X-FBA-App-Version": version,

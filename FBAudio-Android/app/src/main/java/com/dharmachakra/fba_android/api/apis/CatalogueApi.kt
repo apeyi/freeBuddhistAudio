@@ -35,6 +35,7 @@ import com.dharmachakra.fba_android.api.models.Place
 import com.dharmachakra.fba_android.api.models.Series
 import com.dharmachakra.fba_android.api.models.Speaker
 import com.dharmachakra.fba_android.api.models.Talk
+import com.dharmachakra.fba_android.api.models.TalkSort
 import com.dharmachakra.fba_android.api.models.TalkSummaries
 import com.dharmachakra.fba_android.api.models.Transcript
 import com.dharmachakra.fba_android.api.models.TranscriptFormat
@@ -70,6 +71,7 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * A named, curated collection page
      * 
      * @param slug The lowercase hyphenated slug from the website&#39;s &#x60;/collection/&lt;slug&gt;&#x60; URL.
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return CollectionPage
@@ -81,8 +83,8 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun getCollection(slug: kotlin.String, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : CollectionPage {
-        val localVarResponse = getCollectionWithHttpInfo(slug = slug, page = page, pageSize = pageSize)
+    fun getCollection(slug: kotlin.String, sort: TalkSort? = null, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : CollectionPage {
+        val localVarResponse = getCollectionWithHttpInfo(slug = slug, sort = sort, page = page, pageSize = pageSize)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as CollectionPage
@@ -104,6 +106,7 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * A named, curated collection page
      * 
      * @param slug The lowercase hyphenated slug from the website&#39;s &#x60;/collection/&lt;slug&gt;&#x60; URL.
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return ApiResponse<CollectionPage?>
@@ -112,8 +115,8 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun getCollectionWithHttpInfo(slug: kotlin.String, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<CollectionPage?> {
-        val localVariableConfig = getCollectionRequestConfig(slug = slug, page = page, pageSize = pageSize)
+    fun getCollectionWithHttpInfo(slug: kotlin.String, sort: TalkSort?, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<CollectionPage?> {
+        val localVariableConfig = getCollectionRequestConfig(slug = slug, sort = sort, page = page, pageSize = pageSize)
 
         return request<Unit, CollectionPage>(
             localVariableConfig
@@ -124,14 +127,18 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * To obtain the request config of the operation getCollection
      *
      * @param slug The lowercase hyphenated slug from the website&#39;s &#x60;/collection/&lt;slug&gt;&#x60; URL.
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return RequestConfig
      */
-    fun getCollectionRequestConfig(slug: kotlin.String, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
+    fun getCollectionRequestConfig(slug: kotlin.String, sort: TalkSort?, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
+                if (sort != null) {
+                    put("sort", listOf(sort.toString()))
+                }
                 if (page != null) {
                     put("page", listOf(page.toString()))
                 }
@@ -154,9 +161,10 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
 
     /**
      * GET /lists/{kind}
-     * A site-defined list (latest, popular, introductions, series lists, Order talks)
-     * 
+     * A site-defined list (latest, popular, introductions, remastered, series lists, Order talks)
+     * &#x60;languages&#x60; applies to &#x60;latest&#x60;, &#x60;popular&#x60;, &#x60;introductions&#x60;, &#x60;meditation&#x60; and &#x60;remastered&#x60;; on any other list it is a 400. A filtered list keeps the unfiltered list&#39;s cap, so &#x60;latest&#x60; in German is still up to the newest 95 German talks, not the German talks among the newest 95. &#x60;latest&#x60; with &#x60;languages&#x60; is the Explore tab&#39;s \&quot;New on FBA\&quot;. 
      * @param kind 
+     * @param languages The app&#39;s \&quot;Talk languages\&quot;: talks in any of these ISO 639-1 codes (as listed by &#x60;/meta&#x60;), comma-separated. A talk matches on its ListItem &#x60;language&#x60;, so untagged talks match &#x60;en&#x60;. Only talks are filtered; on search, series, speakers, places and collections are not. Leave it out for every language.  (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return ListItemPage
@@ -168,8 +176,8 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun getList(kind: ListKind, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : ListItemPage {
-        val localVarResponse = getListWithHttpInfo(kind = kind, page = page, pageSize = pageSize)
+    fun getList(kind: ListKind, languages: kotlin.collections.List<kotlin.String>? = null, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : ListItemPage {
+        val localVarResponse = getListWithHttpInfo(kind = kind, languages = languages, page = page, pageSize = pageSize)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as ListItemPage
@@ -188,9 +196,10 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
 
     /**
      * GET /lists/{kind}
-     * A site-defined list (latest, popular, introductions, series lists, Order talks)
-     * 
+     * A site-defined list (latest, popular, introductions, remastered, series lists, Order talks)
+     * &#x60;languages&#x60; applies to &#x60;latest&#x60;, &#x60;popular&#x60;, &#x60;introductions&#x60;, &#x60;meditation&#x60; and &#x60;remastered&#x60;; on any other list it is a 400. A filtered list keeps the unfiltered list&#39;s cap, so &#x60;latest&#x60; in German is still up to the newest 95 German talks, not the German talks among the newest 95. &#x60;latest&#x60; with &#x60;languages&#x60; is the Explore tab&#39;s \&quot;New on FBA\&quot;. 
      * @param kind 
+     * @param languages The app&#39;s \&quot;Talk languages\&quot;: talks in any of these ISO 639-1 codes (as listed by &#x60;/meta&#x60;), comma-separated. A talk matches on its ListItem &#x60;language&#x60;, so untagged talks match &#x60;en&#x60;. Only talks are filtered; on search, series, speakers, places and collections are not. Leave it out for every language.  (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return ApiResponse<ListItemPage?>
@@ -199,8 +208,8 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun getListWithHttpInfo(kind: ListKind, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<ListItemPage?> {
-        val localVariableConfig = getListRequestConfig(kind = kind, page = page, pageSize = pageSize)
+    fun getListWithHttpInfo(kind: ListKind, languages: kotlin.collections.List<kotlin.String>?, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<ListItemPage?> {
+        val localVariableConfig = getListRequestConfig(kind = kind, languages = languages, page = page, pageSize = pageSize)
 
         return request<Unit, ListItemPage>(
             localVariableConfig
@@ -211,14 +220,18 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * To obtain the request config of the operation getList
      *
      * @param kind 
+     * @param languages The app&#39;s \&quot;Talk languages\&quot;: talks in any of these ISO 639-1 codes (as listed by &#x60;/meta&#x60;), comma-separated. A talk matches on its ListItem &#x60;language&#x60;, so untagged talks match &#x60;en&#x60;. Only talks are filtered; on search, series, speakers, places and collections are not. Leave it out for every language.  (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return RequestConfig
      */
-    fun getListRequestConfig(kind: ListKind, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
+    fun getListRequestConfig(kind: ListKind, languages: kotlin.collections.List<kotlin.String>?, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
+                if (languages != null) {
+                    put("languages", toMultiValue(languages.toList(), "csv"))
+                }
                 if (page != null) {
                     put("page", listOf(page.toString()))
                 }
@@ -616,12 +629,12 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
     }
 
     /**
-     * GET /talks/{catNum}/transcript
-     * Transcript of a talk
-     * 
-     * @param catNum Catalogue number
-     * @param v Visibility token for an unlisted talk, exactly as on the website&#39;s link. Pass it to the talk&#39;s transcript and related talks too. (optional)
+     * GET /texts/{id}
+     * A transcript or other text, with or without a talk
+     * The transcript reader&#39;s one call, for every text a transcript search returns: talk transcripts, seminar transcripts (most have no recording) and papers. &#x60;talk&#x60; is set when the text transcribes a talk the caller can see, for Listen; without it, Read aloud is the play option. Every one of Sangharakshita&#39;s seminar transcripts is Order-only, for reading and for searching, as is any text of an Order-only talk: a caller without the Order role gets 403 &#x60;orderOnly&#x60; with the text as &#x60;error.item&#x60;. 
+     * @param id The text&#39;s id (&#x60;ListItem.id&#x60; of a &#x60;text&#x60; result), e.g. &#x60;087&#x60;, &#x60;SEM087&#x60;, &#x60;FBA102&#x60;. A one- or two-digit number is padded, so &#x60;87&#x60; is &#x60;087&#x60;. 
      * @param format  (optional)
+     * @param q The search the reader was opened from. With &#x60;format&#x3D;html&#x60;, every whole-word match of its words and quoted phrases is wrapped in &#x60;&lt;mark&gt;&#x60;, as transcript search matched them, for the find bar (\&quot;2 of 6\&quot;). Ignored for &#x60;format&#x3D;text&#x60;.  (optional)
      * @return Transcript
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -631,8 +644,96 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun getTranscript(catNum: kotlin.String, v: kotlin.String? = null, format: TranscriptFormat? = null) : Transcript {
-        val localVarResponse = getTranscriptWithHttpInfo(catNum = catNum, v = v, format = format)
+    fun getText(id: kotlin.String, format: TranscriptFormat? = null, q: kotlin.String? = null) : Transcript {
+        val localVarResponse = getTextWithHttpInfo(id = id, format = format, q = q)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as Transcript
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /texts/{id}
+     * A transcript or other text, with or without a talk
+     * The transcript reader&#39;s one call, for every text a transcript search returns: talk transcripts, seminar transcripts (most have no recording) and papers. &#x60;talk&#x60; is set when the text transcribes a talk the caller can see, for Listen; without it, Read aloud is the play option. Every one of Sangharakshita&#39;s seminar transcripts is Order-only, for reading and for searching, as is any text of an Order-only talk: a caller without the Order role gets 403 &#x60;orderOnly&#x60; with the text as &#x60;error.item&#x60;. 
+     * @param id The text&#39;s id (&#x60;ListItem.id&#x60; of a &#x60;text&#x60; result), e.g. &#x60;087&#x60;, &#x60;SEM087&#x60;, &#x60;FBA102&#x60;. A one- or two-digit number is padded, so &#x60;87&#x60; is &#x60;087&#x60;. 
+     * @param format  (optional)
+     * @param q The search the reader was opened from. With &#x60;format&#x3D;html&#x60;, every whole-word match of its words and quoted phrases is wrapped in &#x60;&lt;mark&gt;&#x60;, as transcript search matched them, for the find bar (\&quot;2 of 6\&quot;). Ignored for &#x60;format&#x3D;text&#x60;.  (optional)
+     * @return ApiResponse<Transcript?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getTextWithHttpInfo(id: kotlin.String, format: TranscriptFormat?, q: kotlin.String?) : ApiResponse<Transcript?> {
+        val localVariableConfig = getTextRequestConfig(id = id, format = format, q = q)
+
+        return request<Unit, Transcript>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getText
+     *
+     * @param id The text&#39;s id (&#x60;ListItem.id&#x60; of a &#x60;text&#x60; result), e.g. &#x60;087&#x60;, &#x60;SEM087&#x60;, &#x60;FBA102&#x60;. A one- or two-digit number is padded, so &#x60;87&#x60; is &#x60;087&#x60;. 
+     * @param format  (optional)
+     * @param q The search the reader was opened from. With &#x60;format&#x3D;html&#x60;, every whole-word match of its words and quoted phrases is wrapped in &#x60;&lt;mark&gt;&#x60;, as transcript search matched them, for the find bar (\&quot;2 of 6\&quot;). Ignored for &#x60;format&#x3D;text&#x60;.  (optional)
+     * @return RequestConfig
+     */
+    fun getTextRequestConfig(id: kotlin.String, format: TranscriptFormat?, q: kotlin.String?) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (format != null) {
+                    put("format", listOf(format.toString()))
+                }
+                if (q != null) {
+                    put("q", listOf(q.toString()))
+                }
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/texts/{id}".replace("{"+"id"+"}", encodeURIComponent(id.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /talks/{catNum}/transcript
+     * Transcript of a talk
+     * The same &#x60;Transcript&#x60; as &#x60;/texts/{id}&#x60;, found from the talk. A transcript that is Order-only for the caller answers 404 here, as &#x60;transcriptAvailable&#x60; says. 
+     * @param catNum Catalogue number
+     * @param v Visibility token for an unlisted talk, exactly as on the website&#39;s link. Pass it to the talk&#39;s transcript and related talks too. (optional)
+     * @param format  (optional)
+     * @param q The search the reader was opened from. With &#x60;format&#x3D;html&#x60;, every whole-word match of its words and quoted phrases is wrapped in &#x60;&lt;mark&gt;&#x60;, as transcript search matched them, for the find bar (\&quot;2 of 6\&quot;). Ignored for &#x60;format&#x3D;text&#x60;.  (optional)
+     * @return Transcript
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getTranscript(catNum: kotlin.String, v: kotlin.String? = null, format: TranscriptFormat? = null, q: kotlin.String? = null) : Transcript {
+        val localVarResponse = getTranscriptWithHttpInfo(catNum = catNum, v = v, format = format, q = q)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as Transcript
@@ -652,18 +753,19 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
     /**
      * GET /talks/{catNum}/transcript
      * Transcript of a talk
-     * 
+     * The same &#x60;Transcript&#x60; as &#x60;/texts/{id}&#x60;, found from the talk. A transcript that is Order-only for the caller answers 404 here, as &#x60;transcriptAvailable&#x60; says. 
      * @param catNum Catalogue number
      * @param v Visibility token for an unlisted talk, exactly as on the website&#39;s link. Pass it to the talk&#39;s transcript and related talks too. (optional)
      * @param format  (optional)
+     * @param q The search the reader was opened from. With &#x60;format&#x3D;html&#x60;, every whole-word match of its words and quoted phrases is wrapped in &#x60;&lt;mark&gt;&#x60;, as transcript search matched them, for the find bar (\&quot;2 of 6\&quot;). Ignored for &#x60;format&#x3D;text&#x60;.  (optional)
      * @return ApiResponse<Transcript?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun getTranscriptWithHttpInfo(catNum: kotlin.String, v: kotlin.String?, format: TranscriptFormat?) : ApiResponse<Transcript?> {
-        val localVariableConfig = getTranscriptRequestConfig(catNum = catNum, v = v, format = format)
+    fun getTranscriptWithHttpInfo(catNum: kotlin.String, v: kotlin.String?, format: TranscriptFormat?, q: kotlin.String?) : ApiResponse<Transcript?> {
+        val localVariableConfig = getTranscriptRequestConfig(catNum = catNum, v = v, format = format, q = q)
 
         return request<Unit, Transcript>(
             localVariableConfig
@@ -676,9 +778,10 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * @param catNum Catalogue number
      * @param v Visibility token for an unlisted talk, exactly as on the website&#39;s link. Pass it to the talk&#39;s transcript and related talks too. (optional)
      * @param format  (optional)
+     * @param q The search the reader was opened from. With &#x60;format&#x3D;html&#x60;, every whole-word match of its words and quoted phrases is wrapped in &#x60;&lt;mark&gt;&#x60;, as transcript search matched them, for the find bar (\&quot;2 of 6\&quot;). Ignored for &#x60;format&#x3D;text&#x60;.  (optional)
      * @return RequestConfig
      */
-    fun getTranscriptRequestConfig(catNum: kotlin.String, v: kotlin.String?, format: TranscriptFormat?) : RequestConfig<Unit> {
+    fun getTranscriptRequestConfig(catNum: kotlin.String, v: kotlin.String?, format: TranscriptFormat?, q: kotlin.String?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
@@ -687,6 +790,9 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
                 }
                 if (format != null) {
                     put("format", listOf(format.toString()))
+                }
+                if (q != null) {
+                    put("q", listOf(q.toString()))
                 }
             }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
@@ -703,10 +809,101 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
     }
 
     /**
+     * GET /collections
+     * The curated collections (the app&#39;s Themes), A-Z
+     * Every collection the website&#39;s menus link to, once each. The site has no other list of them. Each item&#39;s &#x60;talkCount&#x60; is the number of talks the caller can see in it. How they nest is on each &#x60;CollectionPage&#x60; (&#x60;parent&#x60;, &#x60;children&#x60;). 
+     * @param q Case-insensitive name filter (optional)
+     * @param page  (optional, default to 1)
+     * @param pageSize Index listings allow up to 1000 because they are small and the apps fetch them whole for A-Z lists and local name matching (server-side search is not typo-tolerant, so the clients keep their own fuzzy layer over the full index). Talk lists keep the 100 cap. The default stays 24, as on every other list, so a client that omits &#x60;pageSize&#x60; pages the same way everywhere; send &#x60;pageSize&#x3D;1000&#x60; to fetch an index whole.  (optional, default to 24)
+     * @return ListItemPage
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun listCollections(q: kotlin.String? = null, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : ListItemPage {
+        val localVarResponse = listCollectionsWithHttpInfo(q = q, page = page, pageSize = pageSize)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as ListItemPage
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /collections
+     * The curated collections (the app&#39;s Themes), A-Z
+     * Every collection the website&#39;s menus link to, once each. The site has no other list of them. Each item&#39;s &#x60;talkCount&#x60; is the number of talks the caller can see in it. How they nest is on each &#x60;CollectionPage&#x60; (&#x60;parent&#x60;, &#x60;children&#x60;). 
+     * @param q Case-insensitive name filter (optional)
+     * @param page  (optional, default to 1)
+     * @param pageSize Index listings allow up to 1000 because they are small and the apps fetch them whole for A-Z lists and local name matching (server-side search is not typo-tolerant, so the clients keep their own fuzzy layer over the full index). Talk lists keep the 100 cap. The default stays 24, as on every other list, so a client that omits &#x60;pageSize&#x60; pages the same way everywhere; send &#x60;pageSize&#x3D;1000&#x60; to fetch an index whole.  (optional, default to 24)
+     * @return ApiResponse<ListItemPage?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun listCollectionsWithHttpInfo(q: kotlin.String?, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<ListItemPage?> {
+        val localVariableConfig = listCollectionsRequestConfig(q = q, page = page, pageSize = pageSize)
+
+        return request<Unit, ListItemPage>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation listCollections
+     *
+     * @param q Case-insensitive name filter (optional)
+     * @param page  (optional, default to 1)
+     * @param pageSize Index listings allow up to 1000 because they are small and the apps fetch them whole for A-Z lists and local name matching (server-side search is not typo-tolerant, so the clients keep their own fuzzy layer over the full index). Talk lists keep the 100 cap. The default stays 24, as on every other list, so a client that omits &#x60;pageSize&#x60; pages the same way everywhere; send &#x60;pageSize&#x3D;1000&#x60; to fetch an index whole.  (optional, default to 24)
+     * @return RequestConfig
+     */
+    fun listCollectionsRequestConfig(q: kotlin.String?, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (q != null) {
+                    put("q", listOf(q.toString()))
+                }
+                if (page != null) {
+                    put("page", listOf(page.toString()))
+                }
+                if (pageSize != null) {
+                    put("pageSize", listOf(pageSize.toString()))
+                }
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/collections",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * GET /genres/{slug}/talks
      * Talks in a genre
      * The raw genre table. &#x60;/themes/{slug}/talks&#x60; is the curated subset and is what the apps normally show.
      * @param slug The genre&#39;s name exactly as the website&#39;s &#x60;/browse?th&#x3D;&#x60; URL carries it. Genres are the raw table; themes are the curated subset.
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return ListItemPage
@@ -718,8 +915,8 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listGenreTalks(slug: kotlin.String, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : ListItemPage {
-        val localVarResponse = listGenreTalksWithHttpInfo(slug = slug, page = page, pageSize = pageSize)
+    fun listGenreTalks(slug: kotlin.String, sort: TalkSort? = null, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : ListItemPage {
+        val localVarResponse = listGenreTalksWithHttpInfo(slug = slug, sort = sort, page = page, pageSize = pageSize)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as ListItemPage
@@ -741,6 +938,7 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * Talks in a genre
      * The raw genre table. &#x60;/themes/{slug}/talks&#x60; is the curated subset and is what the apps normally show.
      * @param slug The genre&#39;s name exactly as the website&#39;s &#x60;/browse?th&#x3D;&#x60; URL carries it. Genres are the raw table; themes are the curated subset.
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return ApiResponse<ListItemPage?>
@@ -749,8 +947,8 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun listGenreTalksWithHttpInfo(slug: kotlin.String, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<ListItemPage?> {
-        val localVariableConfig = listGenreTalksRequestConfig(slug = slug, page = page, pageSize = pageSize)
+    fun listGenreTalksWithHttpInfo(slug: kotlin.String, sort: TalkSort?, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<ListItemPage?> {
+        val localVariableConfig = listGenreTalksRequestConfig(slug = slug, sort = sort, page = page, pageSize = pageSize)
 
         return request<Unit, ListItemPage>(
             localVariableConfig
@@ -761,14 +959,18 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * To obtain the request config of the operation listGenreTalks
      *
      * @param slug The genre&#39;s name exactly as the website&#39;s &#x60;/browse?th&#x3D;&#x60; URL carries it. Genres are the raw table; themes are the curated subset.
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return RequestConfig
      */
-    fun listGenreTalksRequestConfig(slug: kotlin.String, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
+    fun listGenreTalksRequestConfig(slug: kotlin.String, sort: TalkSort?, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
+                if (sort != null) {
+                    put("sort", listOf(sort.toString()))
+                }
                 if (page != null) {
                     put("page", listOf(page.toString()))
                 }
@@ -884,6 +1086,7 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * Talks in a language
      * 
      * @param code ISO 639-1 code, as listed by &#x60;/meta&#x60;.
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return ListItemPage
@@ -895,8 +1098,8 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listLanguageTalks(code: kotlin.String, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : ListItemPage {
-        val localVarResponse = listLanguageTalksWithHttpInfo(code = code, page = page, pageSize = pageSize)
+    fun listLanguageTalks(code: kotlin.String, sort: TalkSort? = null, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : ListItemPage {
+        val localVarResponse = listLanguageTalksWithHttpInfo(code = code, sort = sort, page = page, pageSize = pageSize)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as ListItemPage
@@ -918,6 +1121,7 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * Talks in a language
      * 
      * @param code ISO 639-1 code, as listed by &#x60;/meta&#x60;.
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return ApiResponse<ListItemPage?>
@@ -926,8 +1130,8 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun listLanguageTalksWithHttpInfo(code: kotlin.String, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<ListItemPage?> {
-        val localVariableConfig = listLanguageTalksRequestConfig(code = code, page = page, pageSize = pageSize)
+    fun listLanguageTalksWithHttpInfo(code: kotlin.String, sort: TalkSort?, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<ListItemPage?> {
+        val localVariableConfig = listLanguageTalksRequestConfig(code = code, sort = sort, page = page, pageSize = pageSize)
 
         return request<Unit, ListItemPage>(
             localVariableConfig
@@ -938,14 +1142,18 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * To obtain the request config of the operation listLanguageTalks
      *
      * @param code ISO 639-1 code, as listed by &#x60;/meta&#x60;.
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return RequestConfig
      */
-    fun listLanguageTalksRequestConfig(code: kotlin.String, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
+    fun listLanguageTalksRequestConfig(code: kotlin.String, sort: TalkSort?, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
+                if (sort != null) {
+                    put("sort", listOf(sort.toString()))
+                }
                 if (page != null) {
                     put("page", listOf(page.toString()))
                 }
@@ -971,6 +1179,7 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * Talks recorded at a place
      * 
      * @param slug The place&#39;s name with spaces replaced by underscores, as the website&#39;s &#x60;/browse?p&#x3D;&#x60; URL carries it (&#x60;TalkPanel::processPlaceName&#x60;).
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return ListItemPage
@@ -982,8 +1191,8 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listPlaceTalks(slug: kotlin.String, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : ListItemPage {
-        val localVarResponse = listPlaceTalksWithHttpInfo(slug = slug, page = page, pageSize = pageSize)
+    fun listPlaceTalks(slug: kotlin.String, sort: TalkSort? = null, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : ListItemPage {
+        val localVarResponse = listPlaceTalksWithHttpInfo(slug = slug, sort = sort, page = page, pageSize = pageSize)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as ListItemPage
@@ -1005,6 +1214,7 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * Talks recorded at a place
      * 
      * @param slug The place&#39;s name with spaces replaced by underscores, as the website&#39;s &#x60;/browse?p&#x3D;&#x60; URL carries it (&#x60;TalkPanel::processPlaceName&#x60;).
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return ApiResponse<ListItemPage?>
@@ -1013,8 +1223,8 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun listPlaceTalksWithHttpInfo(slug: kotlin.String, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<ListItemPage?> {
-        val localVariableConfig = listPlaceTalksRequestConfig(slug = slug, page = page, pageSize = pageSize)
+    fun listPlaceTalksWithHttpInfo(slug: kotlin.String, sort: TalkSort?, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<ListItemPage?> {
+        val localVariableConfig = listPlaceTalksRequestConfig(slug = slug, sort = sort, page = page, pageSize = pageSize)
 
         return request<Unit, ListItemPage>(
             localVariableConfig
@@ -1025,14 +1235,18 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * To obtain the request config of the operation listPlaceTalks
      *
      * @param slug The place&#39;s name with spaces replaced by underscores, as the website&#39;s &#x60;/browse?p&#x3D;&#x60; URL carries it (&#x60;TalkPanel::processPlaceName&#x60;).
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return RequestConfig
      */
-    fun listPlaceTalksRequestConfig(slug: kotlin.String, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
+    fun listPlaceTalksRequestConfig(slug: kotlin.String, sort: TalkSort?, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
+                if (sort != null) {
+                    put("sort", listOf(sort.toString()))
+                }
                 if (page != null) {
                     put("page", listOf(page.toString()))
                 }
@@ -1237,9 +1451,9 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
     }
 
     /**
-     * GET /speakers/{slug}/talks
-     * Talks by a speaker
-     * 
+     * GET /speakers/{slug}/series
+     * Series by a speaker, the most recent first
+     * The series the site credits to this speaker (&#x60;Speaker.seriesCount&#x60; of them). A series by several speakers is credited to \&quot;Various\&quot; on the site and is not listed here; its talks are in &#x60;/speakers/{slug}/talks&#x60;. 
      * @param slug The speaker&#39;s name exactly as the website&#39;s &#x60;/browse?s&#x3D;&#x60; URL carries it (&#x60;TalkPanel::createFromSpeakerData&#x60;).
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
@@ -1252,8 +1466,96 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listSpeakerTalks(slug: kotlin.String, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : ListItemPage {
-        val localVarResponse = listSpeakerTalksWithHttpInfo(slug = slug, page = page, pageSize = pageSize)
+    fun listSpeakerSeries(slug: kotlin.String, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : ListItemPage {
+        val localVarResponse = listSpeakerSeriesWithHttpInfo(slug = slug, page = page, pageSize = pageSize)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as ListItemPage
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /speakers/{slug}/series
+     * Series by a speaker, the most recent first
+     * The series the site credits to this speaker (&#x60;Speaker.seriesCount&#x60; of them). A series by several speakers is credited to \&quot;Various\&quot; on the site and is not listed here; its talks are in &#x60;/speakers/{slug}/talks&#x60;. 
+     * @param slug The speaker&#39;s name exactly as the website&#39;s &#x60;/browse?s&#x3D;&#x60; URL carries it (&#x60;TalkPanel::createFromSpeakerData&#x60;).
+     * @param page  (optional, default to 1)
+     * @param pageSize  (optional, default to 24)
+     * @return ApiResponse<ListItemPage?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun listSpeakerSeriesWithHttpInfo(slug: kotlin.String, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<ListItemPage?> {
+        val localVariableConfig = listSpeakerSeriesRequestConfig(slug = slug, page = page, pageSize = pageSize)
+
+        return request<Unit, ListItemPage>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation listSpeakerSeries
+     *
+     * @param slug The speaker&#39;s name exactly as the website&#39;s &#x60;/browse?s&#x3D;&#x60; URL carries it (&#x60;TalkPanel::createFromSpeakerData&#x60;).
+     * @param page  (optional, default to 1)
+     * @param pageSize  (optional, default to 24)
+     * @return RequestConfig
+     */
+    fun listSpeakerSeriesRequestConfig(slug: kotlin.String, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (page != null) {
+                    put("page", listOf(page.toString()))
+                }
+                if (pageSize != null) {
+                    put("pageSize", listOf(pageSize.toString()))
+                }
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/speakers/{slug}/series".replace("{"+"slug"+"}", encodeURIComponent(slug.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /speakers/{slug}/talks
+     * Talks by a speaker
+     * 
+     * @param slug The speaker&#39;s name exactly as the website&#39;s &#x60;/browse?s&#x3D;&#x60; URL carries it (&#x60;TalkPanel::createFromSpeakerData&#x60;).
+     * @param sort Leave it out for the list&#39;s own order. (optional)
+     * @param page  (optional, default to 1)
+     * @param pageSize  (optional, default to 24)
+     * @return ListItemPage
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun listSpeakerTalks(slug: kotlin.String, sort: TalkSort? = null, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : ListItemPage {
+        val localVarResponse = listSpeakerTalksWithHttpInfo(slug = slug, sort = sort, page = page, pageSize = pageSize)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as ListItemPage
@@ -1275,6 +1577,7 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * Talks by a speaker
      * 
      * @param slug The speaker&#39;s name exactly as the website&#39;s &#x60;/browse?s&#x3D;&#x60; URL carries it (&#x60;TalkPanel::createFromSpeakerData&#x60;).
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return ApiResponse<ListItemPage?>
@@ -1283,8 +1586,8 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun listSpeakerTalksWithHttpInfo(slug: kotlin.String, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<ListItemPage?> {
-        val localVariableConfig = listSpeakerTalksRequestConfig(slug = slug, page = page, pageSize = pageSize)
+    fun listSpeakerTalksWithHttpInfo(slug: kotlin.String, sort: TalkSort?, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<ListItemPage?> {
+        val localVariableConfig = listSpeakerTalksRequestConfig(slug = slug, sort = sort, page = page, pageSize = pageSize)
 
         return request<Unit, ListItemPage>(
             localVariableConfig
@@ -1295,14 +1598,18 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * To obtain the request config of the operation listSpeakerTalks
      *
      * @param slug The speaker&#39;s name exactly as the website&#39;s &#x60;/browse?s&#x3D;&#x60; URL carries it (&#x60;TalkPanel::createFromSpeakerData&#x60;).
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return RequestConfig
      */
-    fun listSpeakerTalksRequestConfig(slug: kotlin.String, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
+    fun listSpeakerTalksRequestConfig(slug: kotlin.String, sort: TalkSort?, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
+                if (sort != null) {
+                    put("sort", listOf(sort.toString()))
+                }
                 if (page != null) {
                     put("page", listOf(page.toString()))
                 }
@@ -1418,6 +1725,7 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * Talks in a theme
      * 
      * @param slug The theme&#39;s name exactly as the website&#39;s &#x60;/browse?th&#x3D;&#x60; URL carries it (&#x60;TalkPanel::createFromThemeData&#x60;).
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return ListItemPage
@@ -1429,8 +1737,8 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listThemeTalks(slug: kotlin.String, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : ListItemPage {
-        val localVarResponse = listThemeTalksWithHttpInfo(slug = slug, page = page, pageSize = pageSize)
+    fun listThemeTalks(slug: kotlin.String, sort: TalkSort? = null, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : ListItemPage {
+        val localVarResponse = listThemeTalksWithHttpInfo(slug = slug, sort = sort, page = page, pageSize = pageSize)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as ListItemPage
@@ -1452,6 +1760,7 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * Talks in a theme
      * 
      * @param slug The theme&#39;s name exactly as the website&#39;s &#x60;/browse?th&#x3D;&#x60; URL carries it (&#x60;TalkPanel::createFromThemeData&#x60;).
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return ApiResponse<ListItemPage?>
@@ -1460,8 +1769,8 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun listThemeTalksWithHttpInfo(slug: kotlin.String, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<ListItemPage?> {
-        val localVariableConfig = listThemeTalksRequestConfig(slug = slug, page = page, pageSize = pageSize)
+    fun listThemeTalksWithHttpInfo(slug: kotlin.String, sort: TalkSort?, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<ListItemPage?> {
+        val localVariableConfig = listThemeTalksRequestConfig(slug = slug, sort = sort, page = page, pageSize = pageSize)
 
         return request<Unit, ListItemPage>(
             localVariableConfig
@@ -1472,14 +1781,18 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * To obtain the request config of the operation listThemeTalks
      *
      * @param slug The theme&#39;s name exactly as the website&#39;s &#x60;/browse?th&#x3D;&#x60; URL carries it (&#x60;TalkPanel::createFromThemeData&#x60;).
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return RequestConfig
      */
-    fun listThemeTalksRequestConfig(slug: kotlin.String, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
+    fun listThemeTalksRequestConfig(slug: kotlin.String, sort: TalkSort?, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
+                if (sort != null) {
+                    put("sort", listOf(sort.toString()))
+                }
                 if (page != null) {
                     put("page", listOf(page.toString()))
                 }
@@ -1502,8 +1815,8 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
 
     /**
      * GET /themes
-     * Curated themes (the menu&#39;s list, not the raw genre table)
-     * 
+     * The genre tags talks carry, with talk counts
+     * Despite the name, these are tags, not the app&#39;s Themes: those are the curated collections in &#x60;/collections&#x60;. Kept for the browse-by-tag screens. 
      * @param page  (optional, default to 1)
      * @param pageSize Index listings allow up to 1000 because they are small and the apps fetch them whole for A-Z lists and local name matching (server-side search is not typo-tolerant, so the clients keep their own fuzzy layer over the full index). Talk lists keep the 100 cap. The default stays 24, as on every other list, so a client that omits &#x60;pageSize&#x60; pages the same way everywhere; send &#x60;pageSize&#x3D;1000&#x60; to fetch an index whole.  (optional, default to 24)
      * @return ListItemPage
@@ -1535,8 +1848,8 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
 
     /**
      * GET /themes
-     * Curated themes (the menu&#39;s list, not the raw genre table)
-     * 
+     * The genre tags talks carry, with talk counts
+     * Despite the name, these are tags, not the app&#39;s Themes: those are the curated collections in &#x60;/collections&#x60;. Kept for the browse-by-tag screens. 
      * @param page  (optional, default to 1)
      * @param pageSize Index listings allow up to 1000 because they are small and the apps fetch them whole for A-Z lists and local name matching (server-side search is not typo-tolerant, so the clients keep their own fuzzy layer over the full index). Talk lists keep the 100 cap. The default stays 24, as on every other list, so a client that omits &#x60;pageSize&#x60; pages the same way everywhere; send &#x60;pageSize&#x3D;1000&#x60; to fetch an index whole.  (optional, default to 24)
      * @return ApiResponse<ListItemPage?>
@@ -1589,6 +1902,7 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * Talks from a year
      * 
      * @param year 
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return ListItemPage
@@ -1600,8 +1914,8 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listYearTalks(year: kotlin.Int, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : ListItemPage {
-        val localVarResponse = listYearTalksWithHttpInfo(year = year, page = page, pageSize = pageSize)
+    fun listYearTalks(year: kotlin.Int, sort: TalkSort? = null, page: kotlin.Int? = 1, pageSize: kotlin.Int? = 24) : ListItemPage {
+        val localVarResponse = listYearTalksWithHttpInfo(year = year, sort = sort, page = page, pageSize = pageSize)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as ListItemPage
@@ -1623,6 +1937,7 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * Talks from a year
      * 
      * @param year 
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return ApiResponse<ListItemPage?>
@@ -1631,8 +1946,8 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun listYearTalksWithHttpInfo(year: kotlin.Int, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<ListItemPage?> {
-        val localVariableConfig = listYearTalksRequestConfig(year = year, page = page, pageSize = pageSize)
+    fun listYearTalksWithHttpInfo(year: kotlin.Int, sort: TalkSort?, page: kotlin.Int?, pageSize: kotlin.Int?) : ApiResponse<ListItemPage?> {
+        val localVariableConfig = listYearTalksRequestConfig(year = year, sort = sort, page = page, pageSize = pageSize)
 
         return request<Unit, ListItemPage>(
             localVariableConfig
@@ -1643,14 +1958,18 @@ open class CatalogueApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * To obtain the request config of the operation listYearTalks
      *
      * @param year 
+     * @param sort Leave it out for the list&#39;s own order. (optional)
      * @param page  (optional, default to 1)
      * @param pageSize  (optional, default to 24)
      * @return RequestConfig
      */
-    fun listYearTalksRequestConfig(year: kotlin.Int, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
+    fun listYearTalksRequestConfig(year: kotlin.Int, sort: TalkSort?, page: kotlin.Int?, pageSize: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
+                if (sort != null) {
+                    put("sort", listOf(sort.toString()))
+                }
                 if (page != null) {
                     put("page", listOf(page.toString()))
                 }

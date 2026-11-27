@@ -54,6 +54,8 @@ sealed class DeepLink {
     data class Talk(val catNum: String) : DeepLink()
     data class Series(val seriesId: String) : DeepLink()
     data class Speaker(val name: String) : DeepLink()
+    /** The browser coming back from signing in, with the one-time code. */
+    data class AuthReturn(val uri: android.net.Uri) : DeepLink()
 }
 
 @Composable
@@ -83,22 +85,21 @@ fun FBAApp(
         // the activity so rotation/recreation doesn't re-navigate.
         LaunchedEffect(deepLink) {
             if (deepLink == null) return@LaunchedEffect
+            // The activity is singleTask, so a link can arrive while a talk or speaker page is
+            // already on top. Open the new one unless it is the very page being shown
+            // (launchSingleTop would keep showing the old talk, since the route pattern matches).
+            val top = navController.currentBackStackEntry
+            fun showing(route: String, arg: String, value: String) =
+                top?.destination?.route == route && top.arguments?.getString(arg) == value
             when (deepLink) {
-                // Not launchSingleTop: that matches the route pattern "detail/{catNum}", so a
-                // link to another talk while a talk page is on top did nothing. Skip only
-                // when that exact talk is already showing.
-                is DeepLink.Talk -> {
-                    val top = navController.currentBackStackEntry
-                    val showing = top?.destination?.route == Routes.DETAIL &&
-                        top.arguments?.getString("catNum") == deepLink.catNum
-                    if (!showing) navController.navigate(Routes.detail(deepLink.catNum))
-                }
+                is DeepLink.Talk ->
+                    if (!showing(Routes.DETAIL, "catNum", deepLink.catNum)) navController.navigate(Routes.detail(deepLink.catNum))
                 is DeepLink.Series -> navController.navigate(
                     Routes.list(ContentSource.seriesByCatNum(deepLink.seriesId))
-                ) { launchSingleTop = true }
-                is DeepLink.Speaker -> navController.navigate(Routes.browseForSpeaker(deepLink.name)) {
-                    launchSingleTop = true
-                }
+                )
+                is DeepLink.Speaker ->
+                    if (!showing(Routes.BROWSE_SPEAKER, "speakerName", deepLink.name)) navController.navigate(Routes.browseForSpeaker(deepLink.name))
+                is DeepLink.AuthReturn -> appViewModel.completeSignIn(deepLink.uri)
             }
             onDeepLinkConsumed()
         }

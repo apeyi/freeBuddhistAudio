@@ -16,7 +16,7 @@ public struct V2Me: Codable, JSONEncodable, Hashable {
     public var displayName: String
     public var email: String?
     public var avatar: String?
-    /** Live from the SSO; controls Order-only content */
+    /** From the SSO when the user signed in; signing in again refreshes it. Controls Order-only content on every request made with the token.  */
     public var isOrderMember: Bool
     public var roles: [String]
 

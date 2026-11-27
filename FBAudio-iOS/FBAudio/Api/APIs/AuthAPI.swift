@@ -72,7 +72,7 @@ open class AuthAPI {
     /**
      Exchange an authorization code, or refresh
      - POST /auth/token
-     - RFC 6749 token endpoint. `grant_type=authorization_code` requires `code`, `code_verifier` and `redirect_uri`; `grant_type=refresh_token` requires `refresh_token`. Refresh tokens rotate on every use; reuse of a rotated refresh token revokes the whole token family. `client_id` is accepted for RFC compliance but the `X-FBA-Client` header is authoritative. 
+     - RFC 6749 token endpoint. `grant_type=authorization_code` requires `code`, `code_verifier` and `redirect_uri`; `grant_type=refresh_token` requires `refresh_token`. Refresh tokens rotate on every use; reuse of a rotated refresh token revokes the whole token family. `client_id` is accepted for RFC compliance but the `X-FBA-Client` header is authoritative.  Tokens are bound to the app they were issued to. An access token lasts 30 days (`expires_in`); a refresh token lasts a year from its last use. Refreshing with the same refresh token again within 30 seconds (parallel requests that all found the access token expired) returns another pair; doing it later counts as reuse and signs that device out. Serialising refreshes is still better. 
      - API Key:
        - type: apiKey X-FBA-Client (HEADER)
        - name: clientKey

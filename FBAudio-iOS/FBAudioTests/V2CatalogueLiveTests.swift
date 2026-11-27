@@ -61,12 +61,55 @@ final class V2CatalogueLiveTests: XCTestCase {
         XCTAssertTrue(speakers.first!.isBrowseLink)
     }
 
+    /// Talk detail, transcript and speaker lists now come from the API, not the website's HTML.
+    func testTalkDetailComesFromTheApi() async throws {
+        let talk = try await V2Catalogue.getTalk("01")
+        let t = try XCTUnwrap(talk)
+        XCTAssertEqual(t.speaker, "Sangharakshita")
+        XCTAssertGreaterThan(t.tracks.count, 1)
+        XCTAssertTrue(t.tracks.allSatisfy { !$0.trackId.isEmpty && $0.audioUrl.hasPrefix("https://") })
+        XCTAssertTrue(t.hasRemaster)
+        XCTAssertEqual(V2TalkMapper.catNumFromTranscriptUrl(t.transcriptUrl), "01")
+        XCTAssertNil(t.checkpoint, "anonymous requests carry no saved position")
+        let missing = try await V2Catalogue.getTalk("NOSUCHTALK999")
+        XCTAssertNil(missing)
+    }
+
+    func testTranscriptTextComesFromTheApi() async throws {
+        let text = try await V2Catalogue.getTranscriptText("01")
+        XCTAssertGreaterThan(text.count, 1000)
+        XCTAssertFalse(text.contains("<p>"))
+    }
+
+    @MainActor
+    func testSpeakerBrowsePages() async throws {
+        let first = try await TalkRepository.shared.browseBySpeaker("Ratnaguna")
+        XCTAssertEqual(first.items.count, 24)
+        XCTAssertGreaterThan(first.totalItems, 24)
+        let more = await TalkRepository.shared.fetchMoreItems(apiBaseUrl: first.apiBaseUrl, browseQueryString: first.browseQueryString,
+                                                              startIndex: 25, count: 24)
+        XCTAssertFalse(more.isEmpty)
+        XCTAssertTrue(Set(more.map(\.catNum)).isDisjoint(with: first.items.map(\.catNum)))
+    }
+
+    /// Account endpoints refuse an anonymous caller rather than answering with someone's data.
+    func testAccountNeedsASignIn() async {
+        do {
+            _ = try await MeAPI.getMe()
+            XCTFail("expected 401")
+        } catch ErrorResponse.error(let status, _, _, _) {
+            XCTAssertEqual(status, 401)
+        } catch {
+            XCTFail("unexpected \(error)")
+        }
+    }
+
     /// An unknown enum value decodes to .unknown instead of failing the response.
     func testEnumLenientDecoding() throws {
         let json = #"""
         {"kind":"podcast","id":"X1","title":"T","subtitle":null,"image":null,"year":null,
          "language":null,"speaker":null,"place":null,"placeName":null,"omOnly":false,
-         "talkCount":null,"hasRemaster":null,"webUrl":"https://x"}
+         "talkCount":null,"hasRemaster":null,"durationSeconds":null,"webUrl":"https://x"}
         """#.data(using: .utf8)!
         let item = try CodableHelper.jsonDecoder.decode(V2ListItem.self, from: json)
         XCTAssertEqual(item.kind, .unknown)

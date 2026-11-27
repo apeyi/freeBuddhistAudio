@@ -29,9 +29,9 @@ import kotlinx.serialization.Serializable
 
 
 /**
- * 
+ * `podcast` finds episodes of both podcasts by title or speaker, newest first. Just after a server deploy it may find none for a few seconds, while the feeds are read. `text` searches the words of every transcript and other text, best match first: every word must appear, as a whole word; quoted phrases are kept together; words under three letters and the commonest words (\"the\", \"of\") are skipped. It leaves out Order-only texts, Sangharakshita's seminars among them, unless the caller has the Order role, and never says how many it left out. `speaker` filters `text` results; `year` and `languages` do not apply to them. 
  *
- * Values: TALK,SERIES,SPEAKER,PLACE,COLLECTION,TEXT
+ * Values: TALK,SERIES,SPEAKER,PLACE,COLLECTION,PODCAST,TEXT
  */
 @Serializable
 enum class SearchKind(val value: kotlin.String) {
@@ -50,6 +50,9 @@ enum class SearchKind(val value: kotlin.String) {
 
     @SerialName(value = "collection")
     COLLECTION("collection"),
+
+    @SerialName(value = "podcast")
+    PODCAST("podcast"),
 
     @SerialName(value = "text")
     TEXT("text");
