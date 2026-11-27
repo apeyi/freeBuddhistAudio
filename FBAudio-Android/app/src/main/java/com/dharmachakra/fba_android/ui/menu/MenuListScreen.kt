@@ -88,7 +88,8 @@ class MenuListViewModel @Inject constructor(
                     else -> null
                 }
                 if (indexType != null) {
-                    _uiState.value = _uiState.value.copy(images = content.getIndexImages(indexType))
+                    val images = content.getIndexImages(indexType)
+                    _uiState.value = _uiState.value.copy(images = images)
                 }
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(isLoading = false, error = friendlyError(e))

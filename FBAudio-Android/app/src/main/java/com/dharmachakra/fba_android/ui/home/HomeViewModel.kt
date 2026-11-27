@@ -10,6 +10,7 @@ import com.dharmachakra.fba_android.domain.model.SangharakshitaData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -35,10 +36,14 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             // Warm the menu cache so Collections/Themes/People/Places open instantly.
             try { content.getMenu() } catch (_: Exception) { }
-            _uiState.value = _uiState.value.copy(digitalLegacy = content.getDigitalLegacy())
+            // Fetch first, then update: reading the state before the fetch would overwrite
+            // whatever the other loader set in the meantime.
+            val legacy = content.getDigitalLegacy()
+            _uiState.update { it.copy(digitalLegacy = legacy) }
         }
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(featured = content.getFeatured().shuffled())
+            val featured = content.getFeatured().shuffled()
+            _uiState.update { it.copy(featured = featured) }
         }
     }
 }
