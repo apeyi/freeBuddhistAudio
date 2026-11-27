@@ -211,10 +211,10 @@ final class ContentRepository {
 
     /// Home carousel posts (cached like the other site content).
     func getFeatured() async -> [Featured] {
-        let cached: ([Featured], Bool)? = await cache.get("featured", [Featured].self)
+        let cached: ([Featured], Bool)? = await cache.get("featured2", [Featured].self)
         if let cached, cached.1 { return cached.0 }
         if let fresh = try? await V2Catalogue.getFeatured() {
-            await cache.put("featured", fresh)
+            await cache.put("featured2", fresh)
             return fresh
         }
         return cached?.0 ?? []

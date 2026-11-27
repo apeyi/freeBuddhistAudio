@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -206,21 +207,29 @@ private fun FeaturedCarousel(posts: List<Featured>, onOpen: (Featured) -> Unit) 
             modifier = Modifier.fillMaxWidth().height(372.dp),
         ) { page ->
             val post = posts[page]
+            // FBA's colour for the post, else the colour of the hour.
+            val band = FeaturedLink.bandColor(post.bandColor)?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
+            val onBand = if (FeaturedLink.needsDarkText(band.toArgb().toLong() and 0xFFFFFFFFL)) FbaColors.black else Color.White
             Column(
                 Modifier
                     .padding(vertical = 6.dp)
                     .shadow(6.dp, RoundedCornerShape(16.dp))
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(FeaturedLink.band(page)))
+                    .background(band)
                     .clickable(role = Role.Button, onClickLabel = "Open") { onOpen(post) }
                     .fillMaxSize(),
             ) {
                 Artwork(post.imageUrl, aspect = 290f / 200f, modifier = Modifier.fillMaxWidth().height(200.dp))
                 Column(Modifier.padding(16.dp)) {
-                    Text("FEATURED", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.85f), letterSpacing = 0.8.sp)
+                    Text("FEATURED", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onBand.copy(alpha = 0.85f), letterSpacing = 0.8.sp)
                     Spacer(Modifier.height(4.dp))
-                    Text(post.title, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, color = Color.White,
-                        maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    Text(post.title, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, color = onBand,
+                        maxLines = if (post.description.isBlank()) 4 else 2, overflow = TextOverflow.Ellipsis)
+                    if (post.description.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(post.description, fontSize = 15.sp, lineHeight = 20.sp, color = onBand,
+                            maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }

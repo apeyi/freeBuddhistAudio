@@ -360,6 +360,8 @@ class AudioPlayer: ObservableObject {
                 trackIndex: 0, duration: Int64(duration * 1000)
             )
             updateNowPlayingInfo() // stop the lock screen advancing past the end
+            // Played to the end: the account marks it finished on every device.
+            Task { await HistoryRepository.shared.markFinished(talk.catNum) }
             if downloadManager.isDownloaded(talk.catNum) {
                 showDeleteDownloadPrompt = true
             }

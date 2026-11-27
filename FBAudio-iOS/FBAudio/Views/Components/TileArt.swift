@@ -104,6 +104,21 @@ enum FeaturedLink {
         return .web(url)
     }
 
-    static let bands: [UInt32] = [0x3A8425, 0xA85D21, 0x006AA3, 0xD0397C, 0x4A7C8C, 0x8B3DF6, 0x368257, 0x5761F9]
-    static func band(_ index: Int) -> UInt32 { bands[((index % bands.count) + bands.count) % bands.count] }
+    /// FBA's `#RRGGBB` for a post's band, or nil when there is none (or it isn't a colour).
+    static func bandColor(_ hex: String) -> UInt32? {
+        let h = hex.trimmingCharacters(in: .whitespaces)
+        guard h.count == 7, h.hasPrefix("#"), let v = UInt32(h.dropFirst(), radix: 16) else { return nil }
+        return v
+    }
+
+    /// True when white text would be hard to read on `rgb` (e.g. the remaster gold): use black.
+    static func needsDarkText(_ rgb: UInt32) -> Bool {
+        func channel(_ shift: UInt32) -> Double {
+            let c = Double((rgb >> shift) & 0xFF) / 255
+            return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        let luminance = 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+        // Contrast of white on the band below 3:1 (WCAG's floor for large bold text).
+        return 1.05 / (luminance + 0.05) < 3.0
+    }
 }

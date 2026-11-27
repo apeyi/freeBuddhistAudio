@@ -18,14 +18,21 @@ final class HistoryRepository {
         for item in items {
             let catNum = item.talk.id
             if let idx = out.firstIndex(where: { $0.catNum == catNum }) {
+                // Finished on the account and not played on this iPhone since: it leaves
+                // Continue listening here too. (Checked before the listen time is updated.)
+                let finishedHere = item.checkpoint?.finishedAt.map { out[idx].timestamp <= $0 } ?? false
                 if item.lastListenedAt > out[idx].timestamp { out[idx].timestamp = item.lastListenedAt }
                 if out[idx].totalDurationSeconds == 0 { out[idx].totalDurationSeconds = item.talk.durationSeconds ?? 0 }
+                if finishedHere, out[idx].totalDurationSeconds > 0 {
+                    out[idx].positionMs = Int64(out[idx].totalDurationSeconds) * 1000
+                }
             } else {
                 out.append(PersistenceManager.RecentlyListened(
                     catNum: catNum, title: item.talk.title,
                     speaker: item.talk.subtitle ?? item.talk.speaker ?? "",
                     imageUrl: item.talk.image ?? "",
-                    positionMs: 0, trackIndex: 0, totalDurationSeconds: item.talk.durationSeconds ?? 0,
+                    positionMs: item.checkpoint?.finishedAt != nil ? Int64(item.talk.durationSeconds ?? 0) * 1000 : 0,
+                    trackIndex: 0, totalDurationSeconds: item.talk.durationSeconds ?? 0,
                     timestamp: item.lastListenedAt
                 ))
             }
@@ -42,7 +49,7 @@ final class HistoryRepository {
         var local = Self.merge(local: persistence.getRecentlyListened(), items: items)
         // A position is a chapter + seconds; turning it into a place in the whole talk
         // needs the chapter lengths, so talks with a saved position are fetched.
-        let withPosition = items.filter { $0.checkpoint != nil }.map(\.talk.id)
+        let withPosition = items.filter { $0.checkpoint != nil && $0.checkpoint?.finishedAt == nil }.map(\.talk.id)
         let positions = await withTaskGroup(of: (String, Int64, Int, Int)?.self) { group in
             for catNum in Set(withPosition) {
                 group.addTask { await Self.checkpointPosition(catNum) }
@@ -82,6 +89,15 @@ final class HistoryRepository {
         guard auth.isLoggedIn, !trackId.isEmpty else { return }
         _ = try? await MeAPI.saveCheckpoint(catNum: catNum, v2CheckpointUpdate: V2CheckpointUpdate(
             trackId: trackId, timeSeconds: positionSeconds, finished: finished, clientUpdatedAt: Date()))
+    }
+
+    /// Tell the account a talk is finished (the Continue listening swipe, or playing to the
+    /// end), so it leaves Continue listening on every device. The position sent is the end
+    /// of the last chapter, because a checkpoint needs a real chapter id.
+    func markFinished(_ catNum: String) async {
+        guard auth.isLoggedIn,
+              let last = await TalkRepository.shared.getTalkDetail(catNum)?.tracks.last(where: { !$0.trackId.isEmpty }) else { return }
+        await postCheckpoint(catNum: catNum, trackId: last.trackId, positionSeconds: max(last.durationSeconds, 0), finished: true)
     }
 
     /// Remove everything the account remembers about listening: the history and every saved position.

@@ -77,7 +77,11 @@ class PlaybackPersistence @Inject constructor(
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
-                    player.currentMediaItem?.queuedChapter()?.let { clearResumePoint(it.catNum) }
+                    player.currentMediaItem?.queuedChapter()?.let {
+                        clearResumePoint(it.catNum)
+                        // Played to the end: the account marks it finished on every device.
+                        appScope.launch { history.markFinished(it.catNum) }
+                    }
                 }
             }
         })

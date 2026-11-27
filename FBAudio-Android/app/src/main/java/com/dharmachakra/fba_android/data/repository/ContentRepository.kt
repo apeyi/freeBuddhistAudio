@@ -218,10 +218,10 @@ class ContentRepository @Inject constructor(
 
     /** Home carousel posts (cached like the other site content). */
     suspend fun getFeatured(): List<com.dharmachakra.fba_android.domain.model.Featured> {
-        val cached = cache.get("featured", FeaturedList::class.java)
+        val cached = cache.get("featured2", FeaturedList::class.java)
         if (cached != null && cached.second) return cached.first.items
         return try {
-            v2.getFeatured().also { cache.put("featured", FeaturedList(it)) }
+            v2.getFeatured().also { cache.put("featured2", FeaturedList(it)) }
         } catch (_: Exception) {
             cached?.first?.items ?: emptyList()
         }

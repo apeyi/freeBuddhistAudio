@@ -105,6 +105,32 @@ class V2TalkMapperTest {
         assertEquals(serverMs, HistoryRepository.merge(local.copy(listenedAt = 1), item).listenedAt)
     }
 
+    /** Finished on the account: it leaves Continue listening here too, unless replayed on this phone since. */
+    @Test
+    fun historyMergeAppliesFinishedFromTheAccount() {
+        fun item(finishedAt: String?) = Serializer.kotlinxSerializationJson.decodeFromString(HistoryItem.serializer(), """
+            {"talk":{"kind":"talk","id":"01","title":"T","subtitle":"S","image":null,"year":null,"language":"en","speaker":"S",
+                     "place":null,"placeName":null,"omOnly":false,"talkCount":null,"hasRemaster":false,"durationSeconds":600,"webUrl":"https://x"},
+             "lastListenedAt":"2026-11-20T10:00:00Z","listens":1,"action":"streamStart",
+             "checkpoint":{"catNum":"01","trackId":"a1","timeSeconds":590,"updatedAt":"2026-11-20T10:10:00Z",
+                           "finishedAt":${finishedAt?.let { "\"$it\"" } ?: "null"}}}
+        """.trimIndent())
+        val finished = item("2026-11-20T10:10:00Z")
+        val finishedMs = finished.checkpoint!!.finishedAt!!.toInstant().toEpochMilli()
+
+        assertEquals(600_000L, HistoryRepository.merge(null, finished).positionMs)
+        assertTrue(com.dharmachakra.fba_android.ui.myfba.MyFbaRules.isFinished(HistoryRepository.merge(null, finished)))
+
+        val before = RecentlyListenedEntity("01", "T", "S", "", positionMs = 30_000, totalDurationSeconds = 600, listenedAt = finishedMs - 1)
+        assertEquals(600_000L, HistoryRepository.merge(before, finished).positionMs)
+
+        // Started again on this phone after finishing elsewhere: the phone's place stands.
+        val after = before.copy(listenedAt = finishedMs + 60_000)
+        assertEquals(30_000L, HistoryRepository.merge(after, finished).positionMs)
+
+        assertEquals(30_000L, HistoryRepository.merge(before, item(null)).positionMs)   // in progress: untouched here
+    }
+
     @Test
     fun browseCategoriesAreSangharakshitaThenYears() {
         val cats = TalkRepository.browseCategories(2026)

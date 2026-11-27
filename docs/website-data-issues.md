@@ -88,3 +88,5 @@ ended up in the duration field.
 | 2026-09-05 | Series `marquee_image` often `null`; `image` may also be `null` with only `speaker_image` set. | Fallback chain marquee → image → speaker image. |
 | 2026-09-05 | Talk `visibility_token` present on every talk (purpose unknown). | Ignored. |
 | 2026-11-08 | Series X06 (Aspects of Buddhist Psychology) blurb has a stray `</p><p>` mid-sentence ("In this </p><p>fascinating series"), so `blurbText` breaks the sentence into two paragraphs. | Shown as given; fix the blurb on the site. |
+| 2026-11-27 | Featured post "Sangharakshita Wanderer Monk" (`/api/v2/home` highlightedContent id 15): description reads "Vajratara explores Sangharakshita's years a a wondering monk" ("a a" should be "as a", "wondering" should be "wandering"). | Shown as given; fix the post on the site. |
+| 2026-11-27 | The app's sign-in page on `sso.triratna.co` still shows "Create an account" and "Return to Free Buddhist Audio without logging in" (FBA said both would be hidden on the app's version). The second link leaves the sign-in sheet on the website with no way back to the app. | Nothing the app can do; needs the SSO app theme. |

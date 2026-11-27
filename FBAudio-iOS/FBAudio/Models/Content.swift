@@ -134,6 +134,10 @@ struct Featured: Codable, Equatable, Identifiable {
     let title: String
     let imageUrl: String
     let webUrl: String
+    /// One line under the title.
+    var description: String = ""
+    /// `#RRGGBB` chosen by FBA for the band, or "" for the colour of the hour.
+    var bandColor: String = ""
     var id: String { webUrl + title }
 }
 

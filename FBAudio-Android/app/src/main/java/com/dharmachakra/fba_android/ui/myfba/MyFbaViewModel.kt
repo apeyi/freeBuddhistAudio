@@ -48,6 +48,7 @@ class MyFbaViewModel @Inject constructor(
         viewModelScope.launch {
             recentlyListenedDao.markFinished(catNum)
             resolver.prefs.edit().remove("last_position_$catNum").remove("last_track_index_$catNum").apply()
+            history.markFinished(catNum)   // and on the account, when signed in
         }
     }
 

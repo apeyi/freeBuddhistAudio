@@ -2,8 +2,8 @@ package com.dharmachakra.fba_android.ui.home
 
 /**
  * Where a featured post opens (pure, tested): talks and series natively, the Digital Legacy page
- * natively, anything else on the website. Band colours step through the palette's deep shades
- * until FBA sends a colour per post. Mirrors iOS `FeaturedLink`.
+ * natively, anything else on the website. The band under the image is the colour FBA chose for
+ * the post, else the colour of the hour. Mirrors iOS `FeaturedLink`.
  */
 sealed class FeaturedTarget {
     data class Talk(val catNum: String) : FeaturedTarget()
@@ -23,8 +23,20 @@ object FeaturedLink {
         }
     }
 
-    /** Darker shades from the FBA palette for the colour band under each card's image. */
-    val BANDS = listOf(0xFF3A8425, 0xFFA85D21, 0xFF006AA3, 0xFFD0397C, 0xFF4A7C8C, 0xFF8B3DF6, 0xFF368257, 0xFF5761F9)
+    /** FBA's `#RRGGBB` for a post's band as opaque ARGB, or null when there is none (or it isn't a colour). */
+    fun bandColor(hex: String): Long? {
+        val m = Regex("^#([0-9a-fA-F]{6})$").find(hex.trim()) ?: return null
+        return 0xFF000000L or m.groupValues[1].toLong(16)
+    }
 
-    fun band(index: Int): Long = BANDS[Math.floorMod(index, BANDS.size)]
+    /** True when white text would be hard to read on [argb] (e.g. the remaster gold): use black. */
+    fun needsDarkText(argb: Long): Boolean {
+        fun channel(shift: Int): Double {
+            val c = ((argb shr shift) and 0xFF) / 255.0
+            return if (c <= 0.03928) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+        }
+        val luminance = 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+        // Contrast of white on the band below 3:1 (WCAG's floor for large bold text).
+        return 1.05 / (luminance + 0.05) < 3.0
+    }
 }

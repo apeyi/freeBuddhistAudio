@@ -45,9 +45,15 @@ class HistoryRepository(
                 imageUrl = item.talk.image ?: "",
                 listenedAt = listenedAt,
             )
+            val total = base.totalDurationSeconds.takeIf { it > 0 } ?: (item.talk.durationSeconds ?: 0)
+            // Finished on the account (played to the end, or marked finished on another device)
+            // and not played on this phone since: it leaves Continue listening here too.
+            val finishedAt = item.checkpoint?.finishedAt?.toInstant()?.toEpochMilli()
+            val finished = finishedAt != null && total > 0 && (existing == null || existing.listenedAt <= finishedAt)
             return base.copy(
                 listenedAt = maxOf(base.listenedAt, listenedAt),
-                totalDurationSeconds = base.totalDurationSeconds.takeIf { it > 0 } ?: (item.talk.durationSeconds ?: 0),
+                totalDurationSeconds = total,
+                positionMs = if (finished) total * 1000L else base.positionMs,
             )
         }
     }
@@ -69,7 +75,7 @@ class HistoryRepository(
         val withPositions = coroutineScope {
             val gate = Semaphore(4)
             synced.map { (item, entity) ->
-                async { if (item.checkpoint == null) entity else gate.withPermit { applyCheckpoint(entity) } }
+                async { if (item.checkpoint == null || item.checkpoint.finishedAt != null) entity else gate.withPermit { applyCheckpoint(entity) } }
             }.awaitAll()
         }
         for (entity in withPositions) recentlyListenedDao.upsert(entity)
@@ -104,6 +110,17 @@ class HistoryRepository(
     suspend fun postCheckpoint(catNum: String, trackId: String, positionSeconds: Int, finished: Boolean = false) {
         if (!auth.isLoggedIn || trackId.isBlank()) return
         quietly { me.saveCheckpoint(catNum, CheckpointUpdate(trackId, positionSeconds, OffsetDateTime.now(), finished)) }
+    }
+
+    /**
+     * Tell the account a talk is finished (the Continue listening swipe, or playing to the
+     * end), so it leaves Continue listening on every device. The position sent is the end
+     * of the last chapter, because a checkpoint needs a real chapter id.
+     */
+    suspend fun markFinished(catNum: String) {
+        if (!auth.isLoggedIn) return
+        val last = talkRepository.getTalkDetail(catNum)?.tracks?.lastOrNull { it.trackId.isNotBlank() } ?: return
+        postCheckpoint(catNum, last.trackId, last.durationSeconds.coerceAtLeast(0), finished = true)
     }
 
     /** Remove everything the account remembers about listening: the history and every saved position. */

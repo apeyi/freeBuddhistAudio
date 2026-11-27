@@ -108,7 +108,15 @@ data class ListPage(
 }
 
 /** A featured post for the Home carousel (v2 `highlightedContent`). */
-data class Featured(val title: String, val imageUrl: String, val webUrl: String)
+data class Featured(
+    val title: String,
+    val imageUrl: String,
+    val webUrl: String,
+    /** One line under the title. */
+    val description: String = "",
+    /** `#RRGGBB` chosen by FBA for the band, or "" for the colour of the hour. */
+    val bandColor: String = "",
+)
 
 /** Content of the website's Digital Legacy page. */
 data class DigitalLegacy(

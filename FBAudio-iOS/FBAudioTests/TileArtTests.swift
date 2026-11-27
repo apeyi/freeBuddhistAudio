@@ -38,4 +38,20 @@ final class TileArtTests: XCTestCase {
         XCTAssertEqual(FeaturedLink.target("https://www.freebuddhistaudio.com/digital-legacy"), .digitalLegacy)
         XCTAssertEqual(FeaturedLink.target("https://www.freebuddhistaudio.com/about"), .web("https://www.freebuddhistaudio.com/about"))
     }
+
+    func testBandColourComesFromFbaWhenItIsAColour() {
+        XCTAssertEqual(FeaturedLink.bandColor("#DBAF55"), 0xDBAF55)
+        XCTAssertEqual(FeaturedLink.bandColor(" #006aa3 "), 0x006AA3)
+        XCTAssertNil(FeaturedLink.bandColor(""))            // none: the colour of the hour
+        XCTAssertNil(FeaturedLink.bandColor("gold"))
+        XCTAssertNil(FeaturedLink.bandColor("#FFF"))
+    }
+
+    func testLightBandsGetDarkText() {
+        XCTAssertTrue(FeaturedLink.needsDarkText(0xDBAF55))    // remaster gold
+        XCTAssertTrue(FeaturedLink.needsDarkText(0xFFFFFF))
+        XCTAssertFalse(FeaturedLink.needsDarkText(0x006AA3))   // Order Only Blue
+        XCTAssertFalse(FeaturedLink.needsDarkText(0xA85D21))   // saffron
+        XCTAssertFalse(FeaturedLink.needsDarkText(0x000000))
+    }
 }

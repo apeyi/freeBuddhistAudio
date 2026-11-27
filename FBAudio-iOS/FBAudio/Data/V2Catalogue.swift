@@ -147,7 +147,10 @@ enum V2Catalogue {
 
     /// Featured posts for the Home carousel (no description or band colour in v2 yet).
     static func getFeatured() async throws -> [Featured] {
-        try await ServiceAPI.getHome().highlightedContent.map { Featured(title: $0.title, imageUrl: $0.image ?? "", webUrl: $0.webUrl) }
+        try await ServiceAPI.getHome().highlightedContent.map {
+            Featured(title: $0.title, imageUrl: $0.image ?? "", webUrl: $0.webUrl,
+                     description: $0.description ?? $0.subtitle ?? "", bandColor: $0.bandColor ?? "")
+        }
     }
 
     /// Home sections by kind ("speakers", "places", ...), for Explore rows.

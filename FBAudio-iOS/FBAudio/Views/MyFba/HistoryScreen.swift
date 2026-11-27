@@ -79,6 +79,7 @@ struct HistoryScreen: View {
 
     private func markFinished(_ catNum: String) {
         PersistenceManager.shared.markFinished(catNum)
+        Task { await HistoryRepository.shared.markFinished(catNum) }   // and on the account, when signed in
         recent = PersistenceManager.shared.getRecentlyListened()
     }
 }

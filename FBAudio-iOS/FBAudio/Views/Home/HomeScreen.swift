@@ -118,17 +118,26 @@ struct HomeScreen: View {
     }
 
     private func featuredCard(_ post: Featured, index: Int) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // FBA's colour for the post, else the colour of the hour.
+        let rgb = FeaturedLink.bandColor(post.bandColor)
+        let band = rgb.map { Color(hex: $0) } ?? page.deep
+        let onBand: Color = rgb.map(FeaturedLink.needsDarkText) == true ? FbaColors.black : .white
+        return VStack(alignment: .leading, spacing: 0) {
             Artwork(url: post.imageUrl, aspect: 290.0 / 200.0).frame(width: 290, height: 200)
             VStack(alignment: .leading, spacing: 4) {
-                Text("FEATURED").font(.caption2.weight(.bold)).tracking(0.8).foregroundStyle(.white.opacity(0.85))
-                Text(post.title).font(.title3.weight(.bold)).foregroundStyle(.white).lineLimit(4)
+                Text("FEATURED").font(.caption2.weight(.bold)).tracking(0.8).foregroundStyle(onBand.opacity(0.85))
+                Text(post.title).font(.title3.weight(.bold)).foregroundStyle(onBand)
+                    .lineLimit(post.description.isEmpty ? 4 : 2)
                     .multilineTextAlignment(.leading)
+                if !post.description.isEmpty {
+                    Text(post.description).font(.subheadline).foregroundStyle(onBand).lineLimit(3)
+                        .multilineTextAlignment(.leading).padding(.top, 2)
+                }
             }
             .padding(16)
             .frame(width: 290, height: 160, alignment: .topLeading)
         }
-        .background(Color(hex: FeaturedLink.band(index)))
+        .background(band)
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
     }

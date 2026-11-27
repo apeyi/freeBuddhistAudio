@@ -156,10 +156,16 @@ class V2Catalogue @Inject constructor(
 
     // ---- home ---------------------------------------------------------------
 
-    /** Featured posts for the Home carousel (no description or band colour in v2 yet). */
+    /** Featured posts for the Home carousel. */
     suspend fun getFeatured(): List<com.dharmachakra.fba_android.domain.model.Featured> = withContext(Dispatchers.IO) {
         service.getHome().highlightedContent.map {
-            com.dharmachakra.fba_android.domain.model.Featured(it.title, it.image ?: "", it.webUrl)
+            com.dharmachakra.fba_android.domain.model.Featured(
+                title = it.title,
+                imageUrl = it.image ?: "",
+                webUrl = it.webUrl,
+                description = it.description ?: it.subtitle ?: "",
+                bandColor = it.bandColor ?: "",
+            )
         }
     }
 

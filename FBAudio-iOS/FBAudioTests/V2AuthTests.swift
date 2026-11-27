@@ -166,6 +166,36 @@ final class V2AuthTests: XCTestCase {
         XCTAssertEqual(HistoryRepository.merge(local: [old], items: [item])[0].timestamp, item.lastListenedAt)
     }
 
+    /// Finished on the account: it leaves Continue listening here too, unless replayed on this iPhone since.
+    func testHistoryMergeAppliesFinishedFromTheAccount() throws {
+        func item(_ finishedAt: String?) throws -> V2HistoryItem {
+            let f = finishedAt.map { "\"\($0)\"" } ?? "null"
+            let json = """
+            {"talk":{"kind":"talk","id":"01","title":"T","subtitle":"S","image":null,"year":null,"language":"en","speaker":"S",
+                     "place":null,"placeName":null,"omOnly":false,"talkCount":null,"hasRemaster":false,"durationSeconds":600,"webUrl":"https://x"},
+             "lastListenedAt":"2026-11-20T10:00:00.000Z","listens":1,"action":"streamStart",
+             "checkpoint":{"catNum":"01","trackId":"a1","timeSeconds":590,"updatedAt":"2026-11-20T10:10:00.000Z","finishedAt":\(f)}}
+            """.data(using: .utf8)!
+            return try CodableHelper.jsonDecoder.decode(V2HistoryItem.self, from: json)
+        }
+        let finished = try item("2026-11-20T10:10:00.000Z")
+        let finishedAt = try XCTUnwrap(finished.checkpoint?.finishedAt)
+        func local(_ timestamp: Date) -> PersistenceManager.RecentlyListened {
+            PersistenceManager.RecentlyListened(catNum: "01", title: "T", speaker: "S", imageUrl: "", positionMs: 30_000,
+                                                trackIndex: 0, totalDurationSeconds: 600, timestamp: timestamp)
+        }
+
+        let fresh = HistoryRepository.merge(local: [], items: [finished])
+        XCTAssertEqual(fresh[0].positionMs, 600_000)
+        XCTAssertTrue(MyFbaRules.isFinished(fresh[0]))
+
+        XCTAssertEqual(HistoryRepository.merge(local: [local(finishedAt.addingTimeInterval(-1))], items: [finished])[0].positionMs, 600_000)
+        // Started again on this iPhone after finishing elsewhere: the phone's place stands.
+        XCTAssertEqual(HistoryRepository.merge(local: [local(finishedAt.addingTimeInterval(60))], items: [finished])[0].positionMs, 30_000)
+        // In progress on the account: untouched here.
+        XCTAssertEqual(HistoryRepository.merge(local: [local(finishedAt.addingTimeInterval(-1))], items: [try item(nil)])[0].positionMs, 30_000)
+    }
+
     func testBrowseCategoriesAreSangharakshitaThenYears() {
         let cats = TalkRepository.browseCategories(currentYear: 2026)
         XCTAssertEqual(cats.first?.type, .sangharakshita)
