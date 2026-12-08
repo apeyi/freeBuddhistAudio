@@ -35,6 +35,7 @@ import kotlinx.serialization.Contextual
  * @param membership Subscriptions exist and `/me` carries membership
  * @param playlists 
  * @param donations `POST /donations` is live; `Meta.donations` then says to whom
+ * @param usage `POST /usage` is live. Keep queuing events while it is false.
  */
 @Serializable
 
@@ -53,7 +54,11 @@ data class Features (
 
     /* `POST /donations` is live; `Meta.donations` then says to whom */
     @SerialName(value = "donations")
-    val donations: kotlin.Boolean
+    val donations: kotlin.Boolean,
+
+    /* `POST /usage` is live. Keep queuing events while it is false. */
+    @SerialName(value = "usage")
+    val usage: kotlin.Boolean
 
 ) {
 

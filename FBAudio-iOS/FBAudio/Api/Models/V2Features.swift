@@ -19,12 +19,15 @@ public struct V2Features: Codable, JSONEncodable, Hashable {
     public var playlists: Bool
     /** `POST /donations` is live; `Meta.donations` then says to whom */
     public var donations: Bool
+    /** `POST /usage` is live. Keep queuing events while it is false. */
+    public var usage: Bool
 
-    public init(textSearch: Bool, membership: Bool, playlists: Bool, donations: Bool) {
+    public init(textSearch: Bool, membership: Bool, playlists: Bool, donations: Bool, usage: Bool) {
         self.textSearch = textSearch
         self.membership = membership
         self.playlists = playlists
         self.donations = donations
+        self.usage = usage
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
@@ -32,6 +35,7 @@ public struct V2Features: Codable, JSONEncodable, Hashable {
         case membership
         case playlists
         case donations
+        case usage
     }
 
     // Encodable protocol methods
@@ -42,6 +46,7 @@ public struct V2Features: Codable, JSONEncodable, Hashable {
         try container.encode(membership, forKey: .membership)
         try container.encode(playlists, forKey: .playlists)
         try container.encode(donations, forKey: .donations)
+        try container.encode(usage, forKey: .usage)
     }
 }
 

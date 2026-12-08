@@ -31,7 +31,8 @@ class PkceTest {
         assertTrue(url.startsWith("https://www.freebuddhistaudio.com/api/v2/auth/authorize?response_type=code&client_id=key123"))
         assertTrue(url.contains("&redirect_uri=https%3A%2F%2Fwww.freebuddhistaudio.com%2Fapp%2Fauth"))
         assertTrue(url.contains("&code_challenge=${Pkce.challenge("verifier")}&code_challenge_method=S256"))
-        assertTrue(url.endsWith("&state=st%2Fate"))
+        assertTrue(url.contains("&state=st%2Fate&"))
+        assertTrue("always asks for the login form", url.endsWith("&prompt=login"))
     }
 
     @Test

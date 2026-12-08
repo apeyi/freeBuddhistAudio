@@ -35,7 +35,7 @@ import kotlinx.serialization.Contextual
  * @param displayName 
  * @param email 
  * @param avatar 
- * @param isOrderMember From the SSO when the user signed in; signing in again refreshes it. Controls Order-only content on every request made with the token. 
+ * @param isOrderMember From the SSO when the user signed in (signing in again refreshes it), or given by FBA itself, as for test accounts. Controls Order-only content on every request made with the token. 
  * @param roles 
  */
 @Serializable
@@ -54,7 +54,7 @@ data class Me (
     @SerialName(value = "avatar")
     val avatar: kotlin.String?,
 
-    /* From the SSO when the user signed in; signing in again refreshes it. Controls Order-only content on every request made with the token.  */
+    /* From the SSO when the user signed in (signing in again refreshes it), or given by FBA itself, as for test accounts. Controls Order-only content on every request made with the token.  */
     @SerialName(value = "isOrderMember")
     val isOrderMember: kotlin.Boolean,
 
