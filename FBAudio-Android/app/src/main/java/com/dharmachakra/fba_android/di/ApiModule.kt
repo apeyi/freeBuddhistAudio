@@ -5,6 +5,7 @@ import com.dharmachakra.fba_android.api.apis.CatalogueApi
 import com.dharmachakra.fba_android.api.apis.MeApi
 import com.dharmachakra.fba_android.api.apis.SearchApi
 import com.dharmachakra.fba_android.api.apis.ServiceApi
+import com.dharmachakra.fba_android.api.apis.UsageApi
 import com.dharmachakra.fba_android.data.auth.TokenStore
 import com.dharmachakra.fba_android.data.auth.V2Auth
 import com.dharmachakra.fba_android.data.remote.api.ApiHeadersInterceptor
@@ -74,6 +75,10 @@ object ApiModule {
 
     @Provides @Singleton
     fun provideMeApi(@Named("apiClient") client: OkHttpClient): MeApi = MeApi(BASE_URL, client)
+
+    /** Anonymous counts go out on the plain client: they must never carry a sign-in token. */
+    @Provides @Singleton
+    fun provideUsageApi(@Named("plainApiClient") client: OkHttpClient): UsageApi = UsageApi(BASE_URL, client)
 
     @Provides @Singleton
     fun provideAuthApi(@Named("apiClient") client: OkHttpClient): AuthApi = AuthApi(BASE_URL, client)

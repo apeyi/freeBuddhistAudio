@@ -10,6 +10,7 @@ import com.dharmachakra.fba_android.data.local.RecentlyListenedDao
 import com.dharmachakra.fba_android.data.local.RecentlyListenedEntity
 import com.dharmachakra.fba_android.data.repository.HistoryRepository
 import com.dharmachakra.fba_android.data.repository.TalkRepository
+import com.dharmachakra.fba_android.data.usage.UsageTracker
 import com.dharmachakra.fba_android.domain.model.Talk
 import com.dharmachakra.fba_android.ui.player.PlaybackMath
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -30,6 +31,7 @@ import javax.inject.Singleton
  *  - Recently listened (Room)
  *  - the FBA account: a stream-start when a talk begins, and the resume
  *    "checkpoint" every 10 s while playing and on pause
+ *  - FBA's anonymous play count: listening time, passed to [UsageTracker]
  *
  * Runs every 5 s while playing, on pause/stop, and on chapter changes; clears
  * the resume point when a talk finishes.
@@ -41,6 +43,7 @@ class PlaybackPersistence @Inject constructor(
     private val recentlyListenedDao: RecentlyListenedDao,
     private val history: HistoryRepository,
     private val auth: AuthRepository,
+    private val usage: UsageTracker,
     private val appScope: CoroutineScope,
 ) {
     private val prefs: SharedPreferences = context.getSharedPreferences(PlaybackResolver.PREFS, Context.MODE_PRIVATE)
@@ -48,6 +51,8 @@ class PlaybackPersistence @Inject constructor(
     private var streamStartRecordedFor: String? = null
     private var lastCheckpointTime = 0L
     private var ticker: Job? = null
+    /** When listening time was last handed to [usage]; 0 while not playing. */
+    private var listeningSince = 0L
 
     /** Attach to the service's player. [scope] must be a main-thread scope (Player is main-thread only). */
     fun attach(player: Player, scope: CoroutineScope) {
@@ -55,21 +60,27 @@ class PlaybackPersistence @Inject constructor(
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
                     recordStreamStartIfNew(player)
+                    listeningSince = android.os.SystemClock.elapsedRealtime()
                     ticker?.cancel()
                     ticker = scope.launch {
                         while (isActive) {
                             delay(5_000)
+                            countListening(player)
                             save(player, force = false)
                         }
                     }
                 } else {
                     ticker?.cancel()
                     ticker = null
+                    countListening(player)
+                    listeningSince = 0L
                     save(player, force = true)
                 }
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                // Time up to here belongs to the talk that was playing, not the next one.
+                listeningSince = if (player.isPlaying) android.os.SystemClock.elapsedRealtime() else 0L
                 // New chapter (auto-advance or seek): note it right away so a kill
                 // mid-chapter resumes at the right one.
                 save(player, force = false)
@@ -77,10 +88,23 @@ class PlaybackPersistence @Inject constructor(
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
-                    player.currentMediaItem?.queuedChapter()?.let { clearResumePoint(it.catNum) }
+                    player.currentMediaItem?.queuedChapter()?.let {
+                        clearResumePoint(it.catNum)
+                        usage.onFinished(it.catNum)
+                    }
                 }
             }
         })
+    }
+
+    /** Hands the time listened since the last call to the anonymous play count. */
+    private fun countListening(player: Player) {
+        val since = listeningSince
+        if (since == 0L) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        listeningSince = now
+        val catNum = player.currentMediaItem?.queuedChapter()?.catNum ?: return
+        usage.onListened(catNum, now - since)
     }
 
     private fun recordStreamStartIfNew(player: Player) {
