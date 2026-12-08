@@ -78,6 +78,9 @@ class MyFbaViewModel @Inject constructor(
     val englishOnly: StateFlow<Boolean> = settings.englishOnly
     val preferRemastered: StateFlow<Boolean> = settings.preferRemastered
     val wifiOnlyDownloads: StateFlow<Boolean> = settings.wifiOnlyDownloads
+    val autoplayNext: StateFlow<Boolean> = settings.autoplayNext
+
+    fun setAutoplayNext(value: Boolean) = settings.setAutoplayNext(value)
 
     init {
         viewModelScope.launch {
@@ -105,8 +108,23 @@ class MyFbaViewModel @Inject constructor(
         viewModelScope.launch { auth.logout() }
     }
 
-    fun setEnglishOnly(value: Boolean) {
-        settings.setEnglishOnly(value)
+    val talkLanguages: StateFlow<Set<String>> = settings.talkLanguages
+
+    private val _languages = MutableStateFlow<List<com.dharmachakra.fba_android.data.remote.api.V2Catalogue.LanguageEntry>>(emptyList())
+    /** The site's talk languages, in the design's order (for the Talk languages screen). */
+    val languages: StateFlow<List<com.dharmachakra.fba_android.data.remote.api.V2Catalogue.LanguageEntry>> = _languages
+
+    fun loadLanguages() {
+        if (_languages.value.isNotEmpty()) return
+        viewModelScope.launch {
+            val all = content.getLanguages()
+            val order = com.dharmachakra.fba_android.domain.TalkLanguages.sort(all.map { it.code })
+            _languages.value = all.sortedBy { order.indexOf(it.code) }
+        }
+    }
+
+    fun toggleTalkLanguage(code: String) {
+        settings.setTalkLanguages(com.dharmachakra.fba_android.domain.TalkLanguages.toggle(settings.talkLanguages.value, code))
         content.invalidateMemo()
     }
 

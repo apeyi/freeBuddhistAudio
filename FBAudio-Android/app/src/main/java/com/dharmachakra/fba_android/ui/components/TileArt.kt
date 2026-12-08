@@ -58,6 +58,26 @@ object TileArt {
     fun symbolSafeAt(index: Int, start: Int): Colors = symbolSafe[Math.floorMod(start + index, symbolSafe.size)]
     fun washAt(index: Int): Wash = WASHES[Math.floorMod(index, WASHES.size)]
 
+    /** The Home tile a top-level collection page takes its colours and symbol from, if it has one. */
+    fun homeTileFor(slug: String): HomeTile? = when (slug.lowercase()) {
+        "introducing-buddhism" -> homeTiles[0]
+        "meditation-mindfulness" -> homeTiles[1]
+        else -> null
+    }
+
+    /** Sub-collection tiles step through the rainbow from their parent's place, so neighbours differ. */
+    fun childColors(parentSlug: String, index: Int): Colors = rainbowAt(index, startFor(parentSlug))
+
+    /**
+     * A collection's place in the rainbow, from its slug, so its tile and its page header always
+     * share one colour set. The same sum on both platforms (no platform hash).
+     */
+    fun startFor(slug: String): Int {
+        var h = 7
+        for (b in slug.lowercase().toByteArray(Charsets.UTF_8)) h = (h * 31 + (b.toInt() and 0xFF)) % 1_000_003
+        return h % rainbow.size
+    }
+
     const val YELLOW = 0xFFFFC93C
     const val SYMBOL_ALPHA = 0.22f
     const val SYMBOL_HEIGHT = 0.72f

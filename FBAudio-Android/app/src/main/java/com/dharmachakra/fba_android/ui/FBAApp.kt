@@ -126,6 +126,24 @@ fun FBAApp(
             )
         }
 
+        // Up next: offered when a talk finishes, wherever it was played from.
+        val upNext by playerViewModel.upNext.collectAsStateWithLifecycle()
+        upNext?.let { offer ->
+            com.dharmachakra.fba_android.ui.player.UpNextSheet(
+                state = offer,
+                onPlayNow = { playerViewModel.playUpNext() },
+                onNotNow = { playerViewModel.dismissUpNext() },
+                onTalkClick = { catNum ->
+                    playerViewModel.dismissUpNext()
+                    navController.navigate(Routes.detail(catNum))
+                },
+                onSupport = {
+                    playerViewModel.upNextSupportTapped()
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(DONATE_URL)))
+                },
+            )
+        }
+
         Scaffold(
             // The full-screen player draws its colour under the status bar itself.
             contentWindowInsets = if (currentRoute == Routes.PLAYER) androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)

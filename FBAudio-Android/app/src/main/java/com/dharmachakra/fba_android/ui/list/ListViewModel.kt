@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.dharmachakra.fba_android.data.repository.ContentRepository
 import com.dharmachakra.fba_android.domain.model.ContentSource
 import com.dharmachakra.fba_android.domain.model.ListPage
+import com.dharmachakra.fba_android.domain.model.ListSort
 import com.dharmachakra.fba_android.domain.model.SearchResult
 import com.dharmachakra.fba_android.ui.friendlyError
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -35,7 +36,26 @@ data class ListUiState(
     val saved: Map<String, SeriesProgress.Saved> = emptyMap(),
     /** Small grey label above the title: PLACE, YEAR, SPEAKER, COLLECTION, SERIES. */
     val label: String = "",
+    /** Sort chips (empty when the list cannot be sorted) and the one selected. */
+    val sortOptions: List<ListSort> = emptyList(),
+    val sort: ListSort? = null,
+    /** Series pages: every speaker, the first speaker's slug, and that speaker's other series. */
+    val speakers: List<String> = emptyList(),
+    val speakerSlug: String = "",
+    val moreSeries: List<SearchResult> = emptyList(),
+    /** Collection pages: sub-collections and the parent collection. */
+    val children: List<SearchResult> = emptyList(),
+    val parentSlug: String = "",
+    val parentTitle: String = "",
+    /** Collection pages: the collection's slug (its place in the rainbow). */
+    val slug: String = "",
+    /** A sub-collection's position among its parent's tiles (-1 when not known), so its header matches its tile. */
+    val indexInParent: Int = -1,
 ) {
+    /** Length of the whole series, from its talks; 0 when any length is unknown. */
+    val seriesSeconds: Int
+        get() = if (items.isNotEmpty() && items.all { it.durationSeconds > 0 }) items.sumOf { it.durationSeconds } else 0
+
     val seriesResume: SeriesProgress.Resume?
         get() = if (isSeries) SeriesProgress.resume(items.map { it.catNum }, saved) else null
 }
@@ -73,7 +93,11 @@ class ListViewModel @Inject constructor(
     private val initialTitle: String = savedStateHandle.get<String>("title") ?: ""
 
     private val _uiState = MutableStateFlow(
-        ListUiState(title = initialTitle, isSeries = source is ContentSource.Series, label = labelFor(source))
+        ListUiState(
+            title = initialTitle, isSeries = source is ContentSource.Series, label = labelFor(source),
+            sortOptions = ListRules.sortOptions(source), sort = ListRules.defaultSort(source),
+            slug = (source as? ContentSource.NamedCollection)?.slug ?: "",
+        )
     )
     val uiState: StateFlow<ListUiState> = _uiState
 
@@ -98,9 +122,15 @@ class ListViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             try {
-                val page = content.getPage(src, 1)
+                val page = content.getPage(src, 1, sort = _uiState.value.sort)
                 lastPage = page
+                // A sub-collection's header takes the colours of its tile on the parent's page.
+                val parentSlug = page.parentSlug.orEmpty()
+                val indexInParent = if (parentSlug.isBlank() || src !is ContentSource.NamedCollection) -1 else try {
+                    content.getPage(ContentSource.NamedCollection(parentSlug), 1).children.orEmpty().indexOfFirst { it.catNum == src.slug }
+                } catch (_: Exception) { -1 }
                 _uiState.value = _uiState.value.copy(
+                    indexInParent = indexInParent,
                     title = page.title.ifBlank { initialTitle },
                     description = page.description,
                     imageUrl = page.imageUrl,
@@ -114,11 +144,33 @@ class ListViewModel @Inject constructor(
                     year = page.year,
                     bannerUrl = page.bannerUrl.orEmpty(),
                     catNum = page.catNum.orEmpty(),
+                    speakers = page.speakers.orEmpty(),
+                    speakerSlug = page.speakerSlug.orEmpty(),
+                    children = page.children.orEmpty(),
+                    parentSlug = page.parentSlug.orEmpty(),
+                    parentTitle = page.parentTitle.orEmpty(),
                 )
+                if (src is ContentSource.Series) loadMoreSeries(page.speakerSlug.orEmpty(), page.catNum.orEmpty())
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(isLoading = false, error = friendlyError(e))
             }
         }
+    }
+
+    /** The speaker's other series, for the "More series" tab. */
+    private fun loadMoreSeries(speakerSlug: String, catNum: String) {
+        if (speakerSlug.isBlank() || _uiState.value.moreSeries.isNotEmpty()) return
+        viewModelScope.launch {
+            val series = content.getSpeakerSeries(speakerSlug).filter { it.catNum != catNum }
+            _uiState.value = _uiState.value.copy(moreSeries = series)
+        }
+    }
+
+    /** Pick a sort chip: reloads the list from the first page in that order. */
+    fun setSort(sort: ListSort) {
+        if (sort == _uiState.value.sort || sort !in _uiState.value.sortOptions) return
+        _uiState.value = _uiState.value.copy(sort = sort)
+        load()
     }
 
     fun loadMore() {
@@ -128,7 +180,7 @@ class ListViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoadingMore = true)
             try {
-                val page = content.getPage(src, prev.page + 1, prev)
+                val page = content.getPage(src, prev.page + 1, prev, sort = _uiState.value.sort)
                 lastPage = page.copy(apiUrl = page.apiUrl.ifBlank { prev.apiUrl }, apiQuery = page.apiQuery.ifBlank { prev.apiQuery })
                 val seen = _uiState.value.items.mapTo(HashSet()) { "${it.path}|${it.catNum}" }
                 val fresh = page.items.filter { seen.add("${it.path}|${it.catNum}") }

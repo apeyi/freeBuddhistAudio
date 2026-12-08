@@ -92,8 +92,8 @@ class TalkRepository @Inject constructor(
     }
 
     /** General audio search via FBA API. */
-    suspend fun searchAudio(query: String, language: String? = null): List<SearchResult> {
-        return v2.searchTalks(query, language)
+    suspend fun searchAudio(query: String, languages: List<String>? = null): List<SearchResult> {
+        return v2.searchTalks(query, languages)
     }
 
     /** Talks related to [catNum], for the talk page's Related talks tab and Up next. */

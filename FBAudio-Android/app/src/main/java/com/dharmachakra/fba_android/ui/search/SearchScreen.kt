@@ -50,6 +50,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dharmachakra.fba_android.domain.model.SearchResult
 import com.dharmachakra.fba_android.ui.components.CompactTalkRow
+import com.dharmachakra.fba_android.ui.components.FbaChip
 import com.dharmachakra.fba_android.ui.components.EmptyState
 import com.dharmachakra.fba_android.ui.components.ErrorMessage
 import com.dharmachakra.fba_android.ui.components.FbaPrimaryButton
@@ -212,23 +213,6 @@ fun SearchScreen(
     }
 }
 
-/** M3 filter chip (radius 8); selected = page tint with page-colour text. */
-@Composable
-private fun FbaChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium) },
-        shape = RoundedCornerShape(8.dp),
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = FbaColors.circle,
-            labelColor = FbaColors.black,
-            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-            selectedLabelColor = MaterialTheme.colorScheme.primary,
-        ),
-        border = null,
-    )
-}
 
 @Composable
 private fun SectionHeader(title: String, seeAll: String?, back: Boolean, onSeeAll: () -> Unit, onBack: () -> Unit) {

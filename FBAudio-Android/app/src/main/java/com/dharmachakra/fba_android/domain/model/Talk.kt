@@ -58,6 +58,12 @@ data class SearchResult(
     /** Centre / place the talk was recorded at (used by the language filter). */
     val centre: String = "",
     val omOnly: Boolean = false,
+    /** Length of the talk, or of a whole series; 0 when FBA does not know it. */
+    val durationSeconds: Int = 0,
+    /** Talks in a series, collection, speaker, place or year; 0 when not given. */
+    val talkCount: Int = 0,
+    /** The speaker's slug (talks and series), for links to the speaker's page. */
+    val speakerSlug: String = "",
 ) {
     val isSeries: Boolean get() = path.contains("/series/")
     /** Speaker / place / year / genre entries link to a browse listing, not a talk. */

@@ -81,6 +81,14 @@ sealed class ContentSource {
     }
 }
 
+/** How a list of talks is ordered (`sort=` on the API's talk lists). */
+enum class ListSort(val api: String, val label: String) {
+    TITLE("title", "A to Z"),
+    NEWEST("newest", "Newest"),
+    OLDEST("oldest", "Oldest"),
+    SPEAKER("speaker", "Speaker"),
+}
+
 /** One page of a list plus what's needed to show its header and fetch the next page. */
 data class ListPage(
     val items: List<SearchResult>,
@@ -99,6 +107,13 @@ data class ListPage(
     val year: Int = 0,
     val bannerUrl: String = "",
     val catNum: String = "",
+    /** Series pages: every speaker's name (one entry for most series) and the first speaker's slug. */
+    val speakers: List<String> = emptyList(),
+    val speakerSlug: String = "",
+    /** Collection pages: sub-collections (top-level pages) and the parent (sub-collection pages). */
+    val children: List<SearchResult> = emptyList(),
+    val parentSlug: String = "",
+    val parentTitle: String = "",
 ) {
     val hasMore: Boolean get() = items.isNotEmpty() && totalItems > 0 && page * PAGE_SIZE < totalItems
 

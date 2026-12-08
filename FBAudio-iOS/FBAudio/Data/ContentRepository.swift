@@ -54,14 +54,14 @@ final class ContentRepository {
     }
 
     /// Load one page of a source. Page 1 of each source is cached for offline use.
-    func getPage(_ source: ContentSource, page: Int, previous: ListPage? = nil) async throws -> ListPage {
-        let key = "page:\(source.encode()):\(page)"
+    func getPage(_ source: ContentSource, page: Int, previous: ListPage? = nil, sort: ListSort? = nil) async throws -> ListPage {
+        let key = "page:\(source.encode()):\(page)" + (sort.map { ":\($0.api)" } ?? "")
         if page == 1, let memo = pageMemo[key] { return await applyLanguage(memo) }
 
         func fetch() async throws -> ListPage {
             // Catalogue lists, collections, browse listings and series now come
             // from /api/v2 (V2Catalogue), mapped back onto ListPage.
-            try await V2Catalogue.getPage(source, page: page)
+            try await V2Catalogue.getPage(source, page: page, sort: sort)
         }
 
         let result: ListPage
@@ -131,6 +131,30 @@ final class ContentRepository {
         if let cached, cached.1 { return cached.0.items }
         if let fresh = try? await V2Catalogue.getIndexEntries(type) {
             await cache.put(key, EntryList(items: fresh))
+            return fresh
+        }
+        return cached?.0.items ?? []
+    }
+
+    /// A speaker's series, most recent first, cached like the other lists. Empty on failure.
+    func getSpeakerSeries(_ slug: String) async -> [SearchResult] {
+        guard !slug.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
+        let key = "speaker_series:\(slug)"
+        let cached: (EntryList, Bool)? = await cache.get(key, EntryList.self)
+        if let cached, cached.1 { return cached.0.items }
+        if let fresh = try? await V2Catalogue.getSpeakerSeries(slug) {
+            await cache.put(key, EntryList(items: fresh))
+            return fresh
+        }
+        return cached?.0.items ?? []
+    }
+
+    /// Every curated collection, A to Z (the app's Themes), cached. Empty on failure.
+    func getCollections() async -> [SearchResult] {
+        let cached: (EntryList, Bool)? = await cache.get("collections", EntryList.self)
+        if let cached, cached.1 { return cached.0.items }
+        if let fresh = try? await V2Catalogue.getCollections() {
+            await cache.put("collections", EntryList(items: fresh))
             return fresh
         }
         return cached?.0.items ?? []

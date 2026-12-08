@@ -38,6 +38,28 @@ enum TileArt {
     static func rainbowAt(_ index: Int, start: Int) -> Colors { rainbow[((start + index) % rainbow.count + rainbow.count) % rainbow.count] }
     static func symbolSafeAt(_ index: Int, start: Int) -> Colors { symbolSafe[((start + index) % symbolSafe.count + symbolSafe.count) % symbolSafe.count] }
 
+    static func washAt(_ index: Int) -> Wash { washes[(index % washes.count + washes.count) % washes.count] }
+
+    /// The Home tile a top-level collection page takes its colours and symbol from, if it has one.
+    static func homeTileFor(_ slug: String) -> HomeTile? {
+        switch slug.lowercased() {
+        case "introducing-buddhism": return homeTiles[0]
+        case "meditation-mindfulness": return homeTiles[1]
+        default: return nil
+        }
+    }
+
+    /// Sub-collection tiles step through the rainbow from their parent's place, so neighbours differ.
+    static func childColors(parentSlug: String, index: Int) -> Colors { rainbowAt(index, start: startFor(parentSlug)) }
+
+    /// A collection's place in the rainbow, from its slug, so its tile and its page header always
+    /// share one colour set. The same sum on both platforms (no platform hash).
+    static func startFor(_ slug: String) -> Int {
+        var h = 7
+        for b in slug.lowercased().utf8 { h = (h * 31 + Int(b)) % 1_000_003 }
+        return h % rainbow.count
+    }
+
     static let yellow: UInt32 = 0xFFC93C
     static let symbolAlpha = 0.22
     static let symbolHeight = 0.72

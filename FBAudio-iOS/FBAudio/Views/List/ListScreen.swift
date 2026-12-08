@@ -2,9 +2,11 @@ import SwiftUI
 import UIKit
 
 /// A list of talks, series or index entries (v1.0 design): a grey label (PLACE, YEAR, SPEAKER,
-/// COLLECTION), the title and talk count, then compact rows whose grey play circle plays the
-/// talk in the Now Playing bar. Series get their own page, built like a talk page.
-/// Mirrors Android `ListScreen`.
+/// COLLECTION), the title and talk count, sort chips where the list can be sorted, then compact
+/// rows whose grey play circle plays the talk in the Now Playing bar. Collections add generated
+/// artwork and, on a top-level collection, its sub-collections as tiles. Series get their own
+/// page, built like a talk page, with "Talks (n) | More series" tabs.
+/// Mirrors Android `ListScreen` and `ListViewModel`.
 struct ListScreen: View {
     let source: ContentSource
     let initialTitle: String
@@ -22,6 +24,25 @@ struct ListScreen: View {
     @State private var error: String?
     @State private var saved: [String: SeriesProgress.Saved] = [:]
     @State private var showMore = false
+    /// The sort chip picked on this page; nil = the list's own default order.
+    @State private var chosenSort: ListSort?
+    /// Series: Talks | More series. Top-level collections: the talks open from the "All ... talks" link.
+    @State private var seriesTab = 0
+    @State private var showAllTalks = false
+    @State private var showAllSeries = false
+    /// Series pages: the speaker's other series.
+    @State private var moreSeries: [SearchResult] = []
+    /// A sub-collection's position among its parent's tiles (-1 when not known), so its header matches its tile.
+    @State private var indexInParent = -1
+
+    private var sortOptions: [ListSort] { ListRules.sortOptions(source) }
+    private var sort: ListSort? { chosenSort ?? ListRules.defaultSort(source) }
+    private var children: [SearchResult] { page?.children ?? [] }
+    private var hasMoreSeries: Bool { source.isSeries && !moreSeries.isEmpty }
+    private var onMoreSeriesTab: Bool { hasMoreSeries && seriesTab == 1 }
+    private var talksHidden: Bool { !children.isEmpty && !showAllTalks }
+    /// The talk rows on show: none on the More series tab, or while a top-level collection shows its tiles.
+    private var rows: [SearchResult] { onMoreSeriesTab || talksHidden ? [] : items }
 
     private var title: String { capitalizedFirst((page?.title.isEmpty == false ? page?.title : nil) ?? initialTitle) }
 
@@ -37,11 +58,17 @@ struct ListScreen: View {
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        if source.isSeries { seriesHeader } else { listHeader }
-                        if items.isEmpty {
+                        if source.isSeries {
+                            seriesHeader
+                            seriesTabs
+                        } else {
+                            listHeader
+                        }
+                        if onMoreSeriesTab { moreSeriesRows }
+                        if items.isEmpty && children.isEmpty {
                             Text("No talks found").foregroundStyle(FbaColors.meta).padding(.vertical, 40)
                         }
-                        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
                             if index > 0 { FbaColors.divider.frame(height: 1) }
                             row(index, item)
                                 .onAppear { if index >= items.count - 6 { Task { await loadMore() } } }
@@ -85,7 +112,8 @@ struct ListScreen: View {
                 case .listened: p.append("Listened")
                 case .inProgress:
                     if let s, let left = PlaybackMath.timeLeftLabel(max(s.totalSeconds - Int(s.positionMs / 1000), 0)) { p.append(left) }
-                case .notStarted: break
+                case .notStarted:
+                    if let length = ListRules.lengthLabel(item.durationSeconds) { p.append(length) }
                 }
                 return p
             }()
@@ -125,8 +153,24 @@ struct ListScreen: View {
         }
     }
 
+    /// The collection's slug, on a collection page (its place in the rainbow).
+    private var collectionSlug: String? {
+        if case .namedCollection(let slug) = source, !slug.isEmpty { return slug }
+        return nil
+    }
+
+    /// PLACE / YEAR / SPEAKER label, the title and the number of talks, then the sort chips.
+    /// Collections add their generated artwork, the "In ..." link to the parent and, on a top-level
+    /// collection, its sub-collections as tiles with the talks behind an "All ... talks" link.
     private var listHeader: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let total = page?.totalItems ?? 0
+        let parentSlug = page?.parentSlug ?? ""
+        let parentTitle = page?.parentTitle ?? ""
+        let subCollections = children
+        return VStack(alignment: .leading, spacing: 4) {
+            if let slug = collectionSlug {
+                collectionArtwork(slug).padding(.bottom, 12)
+            }
             if !label.isEmpty {
                 Text(label).font(.footnote.weight(.semibold)).tracking(0.8).foregroundStyle(FbaColors.meta)
             }
@@ -134,16 +178,131 @@ struct ListScreen: View {
             if let d = page?.description, !d.isEmpty {
                 Text(d).font(.subheadline).foregroundStyle(FbaColors.black).lineLimit(4).padding(.top, 2)
             }
-            if let total = page?.totalItems, total > 0 {
-                Text("\(total) \(total == 1 ? "talk" : "talks")").font(.subheadline).foregroundStyle(FbaColors.meta)
+            if !parentSlug.isEmpty && !parentTitle.isEmpty {
+                Button {
+                    onItemClick(SearchResult(catNum: parentSlug, title: parentTitle, path: "/collection/\(parentSlug)"))
+                } label: {
+                    Text("In \(parentTitle)").font(.subheadline).underline().foregroundStyle(FbaColors.meta)
+                        .multilineTextAlignment(.leading)
+                }
+                .buttonStyle(.plain)
+            }
+            if !subCollections.isEmpty {
+                Text(subCollections.count == 1 ? "1 collection" : "\(subCollections.count) collections")
+                    .font(.subheadline).foregroundStyle(FbaColors.meta)
+                childTiles.padding(.top, 10)
+                if !showAllTalks && total > 0 {
+                    ListPageLink(title: "All \(title) talks") { showAllTalks = true }
+                        .padding(.top, 12)
+                }
+            }
+            if total > 0 && (subCollections.isEmpty || showAllTalks) {
+                Text(ListRules.talksLabel(total)).font(.subheadline).foregroundStyle(FbaColors.meta)
+                    .padding(.top, subCollections.isEmpty ? 0 : 14)
+                if !sortOptions.isEmpty { sortChips.padding(.top, 2) }
             }
         }
         .padding(.top, 4)
         .padding(.bottom, 10)
     }
 
+    /// A top-level collection keeps its Home tile's colours and symbol; a sub-collection takes its
+    /// tile's colours from the parent's page; the rest step through the rainbow from their slug.
+    private func collectionArtwork(_ slug: String) -> some View {
+        let home = TileArt.homeTileFor(slug)
+        let asChild = indexInParent >= 0
+        let start = TileArt.startFor(slug)
+        let stepped = asChild
+            ? TileArt.childColors(parentSlug: page?.parentSlug ?? "", index: indexInParent)
+            : TileArt.rainbowAt(0, start: start)
+        let colors = home?.colors ?? stepped
+        let wash = home?.wash ?? TileArt.washAt(asChild ? indexInParent : start)
+        return TileArtwork(colors: colors, symbol: home?.symbol, wash: wash)
+            .frame(maxWidth: .infinity)
+            .frame(height: 160)
+            .clipShape(RoundedRectangle(cornerRadius: FbaDimens.radiusArtwork))
+            .accessibilityHidden(true)
+    }
+
+    /// Sub-collections as two-column gradient tiles, stepping through the rainbow from this collection's place.
+    private var childTiles: some View {
+        let parentSlug = collectionSlug ?? ""
+        let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+        return LazyVGrid(columns: columns, spacing: 12) {
+            ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
+                Button { onItemClick(child) } label: {
+                    TileArtwork(colors: TileArt.childColors(parentSlug: parentSlug, index: index),
+                                wash: TileArt.washAt(index), title: capitalizedFirst(child.title))
+                        .frame(height: 110)
+                        .clipShape(RoundedRectangle(cornerRadius: FbaDimens.radiusTile))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(capitalizedFirst(child.title))
+            }
+        }
+    }
+
+    /// A to Z | Newest | Oldest | Speaker: picking one reloads the list from the first page.
+    private var sortChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(sortOptions, id: \.self) { option in
+                    FbaChip(label: option.label, selected: option == sort) { setSort(option) }
+                }
+            }
+        }
+    }
+
+    // MARK: - Series
+
+    /// Up to three speakers, each its own link; four or more read "Various" (no link).
+    private var seriesSpeakerNames: [String] {
+        let all = page?.speakers ?? []
+        return ListRules.seriesSpeakers(all.isEmpty ? [page?.speaker ?? ""] : all)
+    }
+
+    /// "Talks (n) | More series" once the speaker's other series have loaded; else the plain heading.
+    @ViewBuilder
+    private var seriesTabs: some View {
+        if hasMoreSeries {
+            FbaTextTabs(titles: ["Talks (\(items.count))", ListRules.moreSeriesTab(page?.speakers ?? [])], selected: $seriesTab)
+                .padding(.bottom, 6)
+        } else {
+            Text("Talks (\(items.count))").font(.title3.weight(.bold)).foregroundStyle(FbaColors.black)
+                .padding(.top, 10)
+                .padding(.bottom, 8)
+        }
+    }
+
+    /// The speaker's other series: the first few, then "See all series by ..." shows the rest in place.
+    @ViewBuilder
+    private var moreSeriesRows: some View {
+        let shown = showAllSeries ? moreSeries : Array(moreSeries.prefix(ListRules.moreSeriesShown))
+        let speaker = page?.speaker ?? ""
+        ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
+            if index > 0 { FbaColors.divider.frame(height: 1) }
+            CompactTalkRow(title: item.title, meta: moreSeriesMeta(item), imageUrl: item.imageUrl,
+                           onClick: { onItemClick(item) }, thumbSize: CGSize(width: 84, height: 56))
+        }
+        if !showAllSeries && moreSeries.count > ListRules.moreSeriesShown {
+            ListPageLink(title: "See all series by \(speaker)") { showAllSeries = true }
+                .padding(.vertical, 14)
+        }
+    }
+
+    /// "7 talks · 1967" under a series on the More series tab.
+    private func moreSeriesMeta(_ item: SearchResult) -> String {
+        var parts: [String] = []
+        if item.talkCount > 0 { parts.append(ListRules.talksLabel(item.talkCount)) }
+        if item.year > 0 { parts.append(String(item.year)) }
+        return parts.joined(separator: " · ")
+    }
+
     private var seriesHeader: some View {
         let resume = SeriesProgress.resume(members: items.map(\.catNum), saved: saved)
+        let speakerCount = (page?.speakers ?? []).count
+        let summaryParts: [String?] = [ListRules.talksLabel(items.count), ListRules.lengthLabel(ListRules.seriesSeconds(items))]
+        let summary = summaryParts.compactMap { $0 }.joined(separator: " · ")
         return VStack(alignment: .leading, spacing: 18) {
             Artwork(url: (page?.bannerUrl.isEmpty == false ? page?.bannerUrl : nil) ?? page?.imageUrl, aspect: 362.0 / 240.0)
                 .frame(maxWidth: .infinity).frame(height: 240)
@@ -151,14 +310,18 @@ struct ListScreen: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("SERIES").font(.footnote.weight(.semibold)).tracking(0.8).foregroundStyle(FbaColors.meta)
                 Text(title).font(.title2.weight(.bold)).foregroundStyle(FbaColors.black)
-                if let speaker = page?.speaker, !speaker.isEmpty {
-                    Button { onSpeakerClick(speaker) } label: {
-                        Text(speaker).font(.headline.weight(.medium)).underline().foregroundStyle(FbaColors.nearBlack)
+                ForEach(seriesSpeakerNames, id: \.self) { name in
+                    if name != "Various" || speakerCount <= 1 {
+                        Button { onSpeakerClick(name) } label: {
+                            Text(name).font(.headline.weight(.medium)).underline().foregroundStyle(FbaColors.nearBlack)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Text(name).font(.headline.weight(.medium)).foregroundStyle(FbaColors.nearBlack)
                     }
-                    .buttonStyle(.plain)
                 }
                 HStack(spacing: 0) {
-                    Text("\(items.count) talks")
+                    Text(summary)
                     if let year = page?.year, year > 0 {
                         Text(" · ")
                         Button { onYearClick(year) } label: { Text(String(year)).underline() }.buttonStyle(.plain)
@@ -202,7 +365,6 @@ struct ListScreen: View {
             if let d = page?.description, !d.isEmpty {
                 Text(d).font(.body).lineSpacing(4).foregroundStyle(FbaColors.black).lineLimit(6)
             }
-            Text("Talks (\(items.count))").font(.title3.weight(.bold)).foregroundStyle(FbaColors.black)
         }
         .padding(.bottom, 8)
     }
@@ -234,33 +396,78 @@ struct ListScreen: View {
         saved = map
     }
 
-    private func load() async {
+    private func load(sort requested: ListSort? = nil) async {
         isLoading = true
         error = nil
         do {
-            let p = try await ContentRepository.shared.getPage(source, page: 1)
+            let p = try await ContentRepository.shared.getPage(source, page: 1, sort: requested ?? sort)
+            // A sub-collection's header takes the colours of its tile on the parent's page.
+            let index = await parentIndex(p)
             page = p
             items = p.items
             hasMore = p.hasMore
+            indexInParent = index
         } catch {
             self.error = friendlyError(error)
+            isLoading = false
+            return
         }
         isLoading = false
+        if source.isSeries, let p = page { await loadMoreSeries(speakerSlug: p.speakerSlug, catNum: p.catNum) }
+    }
+
+    /// Where this sub-collection sits among its parent's tiles; -1 for any other page.
+    private func parentIndex(_ p: ListPage) async -> Int {
+        guard case .namedCollection(let slug) = source, !p.parentSlug.isEmpty else { return -1 }
+        // Asked for in the parent's own opening order, so the copy kept from visiting it is reused.
+        let parentSource = ContentSource.namedCollection(p.parentSlug)
+        guard let parent = try? await ContentRepository.shared.getPage(parentSource, page: 1,
+                                                                       sort: ListRules.defaultSort(parentSource)) else { return -1 }
+        return parent.children.firstIndex(where: { $0.catNum == slug }) ?? -1
+    }
+
+    /// The speaker's other series, for the "More series" tab.
+    private func loadMoreSeries(speakerSlug: String, catNum: String) async {
+        guard !speakerSlug.isEmpty, moreSeries.isEmpty else { return }
+        let series = await ContentRepository.shared.getSpeakerSeries(speakerSlug)
+        moreSeries = series.filter { $0.catNum != catNum }
+    }
+
+    /// Pick a sort chip: reloads the list from the first page in that order.
+    private func setSort(_ option: ListSort) {
+        guard option != sort, sortOptions.contains(option) else { return }
+        chosenSort = option
+        Task { await load(sort: option) }
     }
 
     private func loadMore() async {
         guard hasMore, !isLoadingMore, let prev = page else { return }
         isLoadingMore = true
         defer { isLoadingMore = false }
-        guard var next = try? await ContentRepository.shared.getPage(source, page: prev.page + 1, previous: prev) else { return }
+        guard var next = try? await ContentRepository.shared.getPage(source, page: prev.page + 1, previous: prev, sort: sort) else { return }
         if next.apiUrl.isEmpty { next.apiUrl = prev.apiUrl }
         if next.apiQuery.isEmpty { next.apiQuery = prev.apiQuery }
         // Keep the header fields from the first page.
         next.title = prev.title; next.description = prev.description; next.totalItems = prev.totalItems
+        next.children = prev.children; next.parentSlug = prev.parentSlug; next.parentTitle = prev.parentTitle
         page = next
         var seen = Set(items.map(\.id))
         items += next.items.filter { seen.insert($0.id).inserted }
         hasMore = next.hasMore && !next.items.isEmpty
+    }
+}
+
+/// A text link in the page colour ("All ... talks", "See all series by ..."); gold on a remastered series.
+private struct ListPageLink: View {
+    let title: String
+    let action: () -> Void
+    @Environment(\.pageColors) private var page
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(.subheadline.weight(.medium)).foregroundStyle(page.deep).multilineTextAlignment(.leading)
+        }
+        .buttonStyle(.plain)
     }
 }
 

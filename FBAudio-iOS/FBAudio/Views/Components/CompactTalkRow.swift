@@ -66,12 +66,14 @@ struct CompactTalkRow: View {
 }
 
 extension SearchResult {
-    /// The grey line under a list item's title: "Speaker · year", or "Series · Speaker".
+    /// The grey line under a list item's title: "Speaker · year · length", or "Series · Speaker · 7 talks".
     var metaLine: String {
-        let year = self.year > 0 ? String(self.year) : nil
-        if isSeries { return ["Series", speaker.isEmpty ? nil : speaker, year].compactMap { $0 }.joined(separator: " · ") }
-        if isCollection { return "Collection" }
-        if isBrowseLink { return "" }
-        return [speaker.isEmpty ? nil : speaker, year].compactMap { $0 }.joined(separator: " · ")
+        let year: String? = self.year > 0 ? String(self.year) : nil
+        let talks: String? = talkCount > 0 ? ListRules.talksLabel(talkCount) : nil
+        let name: String? = speaker.isEmpty ? nil : speaker
+        if isSeries { return ["Series", name, talks, year].compactMap { $0 }.joined(separator: " · ") }
+        if isCollection { return ["Collection", talks].compactMap { $0 }.joined(separator: " · ") }
+        if isBrowseLink { return talks ?? "" }
+        return [name, year, ListRules.lengthLabel(durationSeconds)].compactMap { $0 }.joined(separator: " · ")
     }
 }

@@ -68,7 +68,7 @@ struct SearchScreen: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(SearchCategory.allCases, id: \.self) { c in
-                            chip(c.rawValue, selected: category == c) { category = c; expanded = nil }
+                            FbaChip(label: c.rawValue, selected: category == c) { category = c; expanded = nil }
                         }
                     }
                     .padding(.horizontal, FbaDimens.margin).padding(.vertical, 12)
@@ -127,28 +127,17 @@ struct SearchScreen: View {
     /// All languages stays pinned on the left; the rest scroll sideways.
     private var languageRow: some View {
         HStack(spacing: 8) {
-            chip("All languages", selected: language == nil) { setLanguage(nil) }
+            FbaChip(label: "All languages", selected: language == nil) { setLanguage(nil) }
             FbaColors.divider.frame(width: 1, height: 20)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(languages, id: \.code) { l in chip(l.nativeName, selected: language == l.code) { setLanguage(l.code) } }
+                    ForEach(languages, id: \.code) { l in FbaChip(label: l.nativeName, selected: language == l.code) { setLanguage(l.code) } }
                 }
                 .padding(.trailing, FbaDimens.margin)
             }
         }
         .padding(.leading, FbaDimens.margin)
         .padding(.bottom, 8)
-    }
-
-    private func chip(_ label: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(label).font(.subheadline.weight(.medium))
-                .padding(.horizontal, 14).padding(.vertical, 7)
-                .foregroundStyle(selected ? page.deep : FbaColors.black)
-                .background(selected ? page.tint : FbaColors.circle, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     @ViewBuilder

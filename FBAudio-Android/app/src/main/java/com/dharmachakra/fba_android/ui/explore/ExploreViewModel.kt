@@ -63,7 +63,7 @@ class ExploreViewModel @Inject constructor(
         launchRow { val v = page(ContentSource.ApiCollection("latest")).filter { it.isTalk() }.take(10); update { it.copy(newOnFba = v) } }
         launchRow { val v = page(ContentSource.ApiCollection("popular")).filter { it.isTalk() }.take(10); update { it.copy(popular = v) } }
         launchRow { val v = page(ContentSource.ApiCollection("series_latest")).take(10); update { it.copy(latestSeries = v) } }
-        launchRow { val v = page(ContentSource.seriesByCatNum("X16")).take(6); update { it.copy(remastered = v) } }
+        launchRow { val v = page(ContentSource.ApiCollection("remastered")).filter { it.isTalk() }.take(6); update { it.copy(remastered = v) } }
         launchRow {
             val sections = content.getHomeSections()
             update { it.copy(speakers = sections["speakers"].orEmpty().take(10), places = sections["places"].orEmpty().take(10)) }

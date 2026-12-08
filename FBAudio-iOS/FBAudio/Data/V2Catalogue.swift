@@ -11,12 +11,33 @@ enum V2Catalogue {
 
     // MARK: - lists / collections / browse / series
 
-    static func getPage(_ source: ContentSource, page: Int) async throws -> ListPage {
+    static func getPage(_ source: ContentSource, page: Int, sort: ListSort? = nil) async throws -> ListPage {
         switch source {
         case .apiCollection(let type, let title): return try await apiCollection(type, title: title, page: page)
-        case .namedCollection(let slug): return toListPage(try await CatalogueAPI.getCollection(slug: slug, page: page, pageSize: PAGE))
-        case .browse(let path): return try await browse(path, page: page)
+        case .namedCollection(let slug):
+            return toListPage(try await CatalogueAPI.getCollection(slug: slug, sort: toApi(sort), page: page, pageSize: PAGE))
+        case .browse(let path): return try await browse(path, page: page, sort: toApi(sort))
         case .series(let path): return toListPage(try await CatalogueAPI.getSeries(catNum: extractNum(path)))
+        }
+    }
+
+    /// A speaker's series, most recent first (the series page's "More series" tab).
+    static func getSpeakerSeries(_ slug: String) async throws -> [SearchResult] {
+        try await CatalogueAPI.listSpeakerSeries(slug: slug, page: 1, pageSize: 100).items.map(toSearchResult)
+    }
+
+    /// Every curated collection, A to Z (the app's Themes).
+    static func getCollections() async throws -> [SearchResult] {
+        try await CatalogueAPI.listCollections(q: nil, page: 1, pageSize: INDEX_PAGE).items.map(toSearchResult)
+    }
+
+    private static func toApi(_ sort: ListSort?) -> V2TalkSort? {
+        guard let sort else { return nil }
+        switch sort {
+        case .title: return V2TalkSort.title
+        case .newest: return V2TalkSort.newest
+        case .oldest: return V2TalkSort.oldest
+        case .speaker: return V2TalkSort.speaker
         }
     }
 
@@ -41,16 +62,16 @@ enum V2Catalogue {
         }
     }
 
-    private static func browse(_ path: String, page: Int) async throws -> ListPage {
+    private static func browse(_ path: String, page: Int, sort: V2TalkSort? = nil) async throws -> ListPage {
         func param(_ k: String) -> String? {
             guard let v = ContentSource.queryValue(k, in: path), !v.isEmpty else { return nil }
             return v.removingPercentEncoding ?? v
         }
-        if let s = param("s") { return toListPage(try await CatalogueAPI.listSpeakerTalks(slug: s, page: page, pageSize: PAGE)) }
-        if let p = param("p") { return toListPage(try await CatalogueAPI.listPlaceTalks(slug: p, page: page, pageSize: PAGE)) }
-        if let th = param("th") { return toListPage(try await CatalogueAPI.listThemeTalks(slug: th, page: page, pageSize: PAGE)) }
-        if let g = param("genre") { return toListPage(try await CatalogueAPI.listGenreTalks(slug: g, page: page, pageSize: PAGE)) }
-        if let l = param("lang") { return toListPage(try await CatalogueAPI.listLanguageTalks(code: l, page: page, pageSize: PAGE)) }
+        if let s = param("s") { return toListPage(try await CatalogueAPI.listSpeakerTalks(slug: s, sort: sort, page: page, pageSize: PAGE)) }
+        if let p = param("p") { return toListPage(try await CatalogueAPI.listPlaceTalks(slug: p, sort: sort, page: page, pageSize: PAGE)) }
+        if let th = param("th") { return toListPage(try await CatalogueAPI.listThemeTalks(slug: th, sort: sort, page: page, pageSize: PAGE)) }
+        if let g = param("genre") { return toListPage(try await CatalogueAPI.listGenreTalks(slug: g, sort: sort, page: page, pageSize: PAGE)) }
+        if let l = param("lang") { return toListPage(try await CatalogueAPI.listLanguageTalks(code: l, sort: sort, page: page, pageSize: PAGE)) }
         if let y = param("y"), let yr = Int(y) { return toListPage(try await CatalogueAPI.listYearTalks(year: yr, page: page, pageSize: PAGE)) }
         if let cat = param("cat") { return try await apiCollection(cat, title: "", page: page) }
         return ListPage(items: [], totalItems: 0, page: page)
@@ -192,7 +213,9 @@ enum V2Catalogue {
         case .podcastepisode, .text, .unknown: path = i.webUrl
         }
         return SearchResult(catNum: i.id, title: i.title, speaker: i.subtitle ?? "", imageUrl: i.image ?? "",
-                            path: path, year: i.year ?? 0, centre: i.placeName ?? "", omOnly: i.omOnly)
+                            path: path, year: i.year ?? 0, centre: i.placeName ?? "", omOnly: i.omOnly,
+                            durationSeconds: max(i.durationSeconds ?? 0, 0), talkCount: max(i.talkCount ?? 0, 0),
+                            speakerSlug: i.speaker ?? "")
     }
 
     private static func toListPage(_ p: V2ListItemPage, titleOverride: String? = nil) -> ListPage {
@@ -202,14 +225,17 @@ enum V2Catalogue {
 
     private static func toListPage(_ p: V2CollectionPage) -> ListPage {
         ListPage(items: p.items.map(toSearchResult), totalItems: p.paging.total, page: p.paging.page,
-                 title: p.title, description: p.descriptionText ?? "", imageUrl: p.image ?? "")
+                 title: p.title, description: p.descriptionText ?? "", imageUrl: p.image ?? "",
+                 children: p.children.map(toSearchResult), parentSlug: p.parent?.slug ?? "", parentTitle: p.parent?.title ?? "")
     }
 
     private static func toListPage(_ s: V2Series) -> ListPage {
         ListPage(items: s.members.map(toSearchResult), totalItems: s.members.count, page: 1,
                  title: s.title, description: s.blurbText, imageUrl: s.image ?? "",
                  hasRemaster: s.hasRemaster, omOnly: s.omOnly,
-                 speaker: s.speaker?.name ?? "", year: s.year ?? 0, bannerUrl: s.marqueeImage ?? "", catNum: s.catNum)
+                 speaker: s.speaker?.name ?? s.speakers.first?.name ?? "", year: s.year ?? 0,
+                 bannerUrl: s.marqueeImage ?? "", catNum: s.catNum,
+                 speakers: s.speakers.map(\.name), speakerSlug: s.speaker?.slug ?? s.speakers.first?.slug ?? "")
     }
 
     private static func extractNum(_ path: String) -> String {

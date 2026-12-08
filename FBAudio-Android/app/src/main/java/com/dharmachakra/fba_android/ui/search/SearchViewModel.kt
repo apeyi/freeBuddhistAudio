@@ -192,7 +192,8 @@ class SearchViewModel @Inject constructor(
                     else allTalks.filter { r -> words.all { w -> r.title.contains(w, ignoreCase = true) } }
                     talks to emptyList()
                 } else {
-                    val audio = repository.searchAudio(query, language)
+                    // A language chosen in the row searches that language; otherwise the Talk languages setting applies.
+                    val audio = repository.searchAudio(query, language?.let { listOf(it) } ?: content.talkLanguagesParam())
                     val series = try { repository.searchSeries(query) } catch (_: Exception) { emptyList() }
                     val seen = mutableSetOf<String>()
                     val unique = (series + audio).filter { seen.add("${if (it.isSeries) "s" else "a"}:${it.catNum}") }

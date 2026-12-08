@@ -88,7 +88,15 @@ class PlayerViewModel @Inject constructor(
     private val settings: AppSettings,
     private val resolver: PlaybackResolver,
     private val sleepTimer: com.dharmachakra.fba_android.player.SleepTimer,
+    private val upNextController: com.dharmachakra.fba_android.player.UpNextController,
 ) : ViewModel() {
+
+    /** The Up next offer after a talk finishes (null when there is none). */
+    val upNext = upNextController.state
+
+    fun playUpNext() = upNextController.playNow()
+    fun dismissUpNext() = upNextController.dismiss()
+    fun upNextSupportTapped() = upNextController.supportTapped()
 
     /** Sleep timer state (lives with the playback service). */
     val sleepTimerState = sleepTimer.state

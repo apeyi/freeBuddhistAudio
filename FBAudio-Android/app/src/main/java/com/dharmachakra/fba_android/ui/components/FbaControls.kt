@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -147,4 +149,22 @@ fun FbaTextTabs(titles: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
             }
         }
     }
+}
+
+/** M3 filter chip (radius 8); selected = page tint with page-colour text. */
+@Composable
+fun FbaChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium) },
+        shape = RoundedCornerShape(8.dp),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = FbaColors.circle,
+            labelColor = FbaColors.black,
+            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.primary,
+        ),
+        border = null,
+    )
 }

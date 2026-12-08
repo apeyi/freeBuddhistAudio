@@ -1,0 +1,56 @@
+package com.dharmachakra.fba_android.ui.list
+
+import com.dharmachakra.fba_android.domain.model.ContentSource
+import com.dharmachakra.fba_android.domain.model.ListSort
+
+/** Pure rules for list and series pages: lengths, sort chips, speaker lines. */
+object ListRules {
+
+    /** Series shown on the "More series" tab before "See all series by ...". */
+    const val MORE_SERIES_SHOWN = 8
+
+    /** "59 min", "90 min", "8 hr 14 min" (as on talk pages); null when the length is not known. */
+    fun lengthLabel(seconds: Int): String? =
+        if (seconds < 30) null else com.dharmachakra.fba_android.ui.detail.lengthLabel(seconds)
+
+    /** "7 talks", "1 talk". */
+    fun talksLabel(count: Int): String = if (count == 1) "1 talk" else "$count talks"
+
+    /** The sort chips a list offers, in order; empty when the list cannot be sorted. */
+    fun sortOptions(source: ContentSource?): List<ListSort> = when (source) {
+        is ContentSource.NamedCollection -> ListSort.entries
+        is ContentSource.Browse -> when (browseKey(source.path)) {
+            // One speaker's talks: sorting by speaker would do nothing.
+            "s" -> listOf(ListSort.TITLE, ListSort.NEWEST, ListSort.OLDEST)
+            "p", "th", "genre", "lang" -> ListSort.entries
+            else -> emptyList()
+        }
+        else -> emptyList()
+    }
+
+    /** The chip selected when a list opens: A to Z, except a language's talks (newest first). */
+    fun defaultSort(source: ContentSource?): ListSort? {
+        val options = sortOptions(source)
+        if (options.isEmpty()) return null
+        return if (source is ContentSource.Browse && browseKey(source.path) == "lang") ListSort.NEWEST else ListSort.TITLE
+    }
+
+    /** Which kind of browse listing a path is: "s", "p", "th", "genre", "lang", "y", "cat" or "". */
+    fun browseKey(path: String): String {
+        val query = path.substringAfter('?', "")
+        for (key in listOf("s", "p", "th", "genre", "lang", "y", "cat")) {
+            if (Regex("(?:^|&)$key=[^&]+").containsMatchIn(query)) return key
+        }
+        return ""
+    }
+
+    /** Names shown under a series title: up to three, each its own link; four or more read "Various". */
+    fun seriesSpeakers(names: List<String>): List<String> {
+        val clean = names.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        return if (clean.size > 3) listOf("Various") else clean
+    }
+
+    /** The "More series" tab's name: "More like this" when a series has several speakers. */
+    fun moreSeriesTab(speakers: List<String>): String =
+        if (speakers.map { it.trim() }.filter { it.isNotEmpty() }.distinct().size > 1) "More like this" else "More series"
+}

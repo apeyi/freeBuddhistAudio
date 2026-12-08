@@ -11,6 +11,9 @@ import com.dharmachakra.fba_android.api.models.ListKind
 import com.dharmachakra.fba_android.api.models.MenuNodeKind
 import com.dharmachakra.fba_android.api.models.SearchKind
 import com.dharmachakra.fba_android.api.models.Series
+import com.dharmachakra.fba_android.api.models.TalkSort
+import com.dharmachakra.fba_android.domain.model.ListSort
+import com.dharmachakra.fba_android.domain.TalkLanguages
 import com.dharmachakra.fba_android.api.models.TranscriptFormat
 import com.dharmachakra.fba_android.api.infrastructure.ClientException
 import com.dharmachakra.fba_android.domain.model.Talk
@@ -43,17 +46,44 @@ class V2Catalogue @Inject constructor(
 ) {
     // ---- lists / collections / browse / series -----------------------------
 
-    suspend fun getPage(source: ContentSource, page: Int): ListPage = withContext(Dispatchers.IO) {
+    suspend fun getPage(
+        source: ContentSource, page: Int, sort: ListSort? = null, languages: List<String>? = null,
+    ): ListPage = withContext(Dispatchers.IO) {
         when (source) {
-            is ContentSource.ApiCollection -> apiCollection(source, page)
-            is ContentSource.NamedCollection -> catalogue.getCollection(source.slug, page = page, pageSize = PAGE).toListPage()
-            is ContentSource.Browse -> browse(source.path, page)
+            is ContentSource.ApiCollection -> apiCollection(source, page, languages = languages)
+            is ContentSource.NamedCollection ->
+                catalogue.getCollection(source.slug, sort = sort.toApi(), page = page, pageSize = PAGE).toListPage()
+            is ContentSource.Browse -> browse(source.path, page, sort.toApi(), languages)
             is ContentSource.Series -> catalogue.getSeries(extractNum(source.path)).toListPage()
         }
     }
 
-    private fun apiCollection(source: ContentSource.ApiCollection, page: Int, pageSize: Int = PAGE): ListPage {
-        listKindFor(source.type)?.let { return catalogue.getList(it, page = page, pageSize = pageSize).toListPage(source.title) }
+    /** A speaker's series, most recent first (the series page's "More series" tab). */
+    suspend fun getSpeakerSeries(slug: String): List<SearchResult> = withContext(Dispatchers.IO) {
+        catalogue.listSpeakerSeries(slug, page = 1, pageSize = 100).items.map { it.toSearchResult() }
+    }
+
+    /** Every curated collection, A to Z (the app's Themes). */
+    suspend fun getCollections(): List<SearchResult> = withContext(Dispatchers.IO) {
+        catalogue.listCollections(null, 1, INDEX_PAGE).items.map { it.toSearchResult() }
+    }
+
+    private fun ListSort?.toApi(): TalkSort? = when (this) {
+        ListSort.TITLE -> TalkSort.TITLE
+        ListSort.NEWEST -> TalkSort.NEWEST
+        ListSort.OLDEST -> TalkSort.OLDEST
+        ListSort.SPEAKER -> TalkSort.SPEAKER
+        null -> null
+    }
+
+    private fun apiCollection(
+        source: ContentSource.ApiCollection, page: Int, pageSize: Int = PAGE, languages: List<String>? = null,
+    ): ListPage {
+        listKindFor(source.type)?.let { kind ->
+            // `languages` is only valid on the lists FBA filters by language.
+            val langs = languages?.takeIf { TalkLanguages.appliesTo(source.type) }
+            return catalogue.getList(kind, languages = langs, page = page, pageSize = pageSize).toListPage(source.title)
+        }
         val index = indexPage(source.type, page, pageSize)
         return index?.toListPage(source.title) ?: ListPage(emptyList(), 0, page, source.title)
     }
@@ -68,21 +98,21 @@ class V2Catalogue @Inject constructor(
             else -> null
         }
 
-    private fun browse(path: String, page: Int): ListPage {
+    private fun browse(path: String, page: Int, sort: TalkSort? = null, languages: List<String>? = null): ListPage {
         val q = path.substringAfter('?', "")
         fun param(k: String): String? =
             Regex("(?:^|&)$k=([^&]*)").find(q)?.groupValues?.get(1)
                 ?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
                 ?.takeIf { it.isNotBlank() }
         return when {
-            param("s") != null -> catalogue.listSpeakerTalks(param("s")!!, page = page, pageSize = PAGE).toListPage()
-            param("p") != null -> catalogue.listPlaceTalks(param("p")!!, page = page, pageSize = PAGE).toListPage()
-            param("th") != null -> catalogue.listThemeTalks(param("th")!!, page = page, pageSize = PAGE).toListPage()
-            param("genre") != null -> catalogue.listGenreTalks(param("genre")!!, page = page, pageSize = PAGE).toListPage()
-            param("lang") != null -> catalogue.listLanguageTalks(param("lang")!!, page = page, pageSize = PAGE).toListPage()
+            param("s") != null -> catalogue.listSpeakerTalks(param("s")!!, sort = sort, page = page, pageSize = PAGE).toListPage()
+            param("p") != null -> catalogue.listPlaceTalks(param("p")!!, sort = sort, page = page, pageSize = PAGE).toListPage()
+            param("th") != null -> catalogue.listThemeTalks(param("th")!!, sort = sort, page = page, pageSize = PAGE).toListPage()
+            param("genre") != null -> catalogue.listGenreTalks(param("genre")!!, sort = sort, page = page, pageSize = PAGE).toListPage()
+            param("lang") != null -> catalogue.listLanguageTalks(param("lang")!!, sort = sort, page = page, pageSize = PAGE).toListPage()
             param("y") != null -> param("y")!!.toIntOrNull()?.let { catalogue.listYearTalks(it, page = page, pageSize = PAGE).toListPage() }
                 ?: ListPage(emptyList(), 0, page)
-            param("cat") != null -> apiCollection(ContentSource.ApiCollection(param("cat")!!), page)
+            param("cat") != null -> apiCollection(ContentSource.ApiCollection(param("cat")!!), page, languages = languages)
             else -> ListPage(emptyList(), 0, page)
         }
     }
@@ -140,8 +170,9 @@ class V2Catalogue @Inject constructor(
 
     // ---- search ------------------------------------------------------------
 
-    suspend fun searchTalks(query: String, language: String? = null): List<SearchResult> = withContext(Dispatchers.IO) {
-        search.search(SearchKind.TALK, query, language = language, pageSize = 50).items.map { it.item.toSearchResult() }
+    /** Talks matching [query]; [languages] narrows them to those ISO codes (null = every language). */
+    suspend fun searchTalks(query: String, languages: List<String>? = null): List<SearchResult> = withContext(Dispatchers.IO) {
+        search.search(SearchKind.TALK, query, languages = languages?.takeIf { it.isNotEmpty() }, pageSize = 50).items.map { it.item.toSearchResult() }
     }
 
     suspend fun searchSeries(query: String): List<SearchResult> = withContext(Dispatchers.IO) {
@@ -217,6 +248,9 @@ class V2Catalogue @Inject constructor(
             year = year ?: 0,
             centre = placeName ?: "",
             omOnly = omOnly,
+            durationSeconds = (durationSeconds ?: 0).coerceAtLeast(0),
+            talkCount = (talkCount ?: 0).coerceAtLeast(0),
+            speakerSlug = speaker ?: "",
         )
     }
 
@@ -234,6 +268,9 @@ class V2Catalogue @Inject constructor(
         title = title,
         description = descriptionText ?: "",
         imageUrl = image ?: "",
+        children = children.map { it.toSearchResult() },
+        parentSlug = parent?.slug ?: "",
+        parentTitle = parent?.title ?: "",
     )
 
     private fun Series.toListPage() = ListPage(
@@ -245,7 +282,9 @@ class V2Catalogue @Inject constructor(
         imageUrl = image ?: "",
         hasRemaster = hasRemaster,
         omOnly = omOnly,
-        speaker = speaker?.name ?: "",
+        speaker = speaker?.name ?: speakers.firstOrNull()?.name ?: "",
+        speakers = speakers.map { it.name },
+        speakerSlug = speaker?.slug ?: speakers.firstOrNull()?.slug ?: "",
         year = year ?: 0,
         bannerUrl = marqueeImage ?: "",
         catNum = catNum,
@@ -266,6 +305,7 @@ class V2Catalogue @Inject constructor(
         "seriesotherspeakers" -> ListKind.SERIES_OTHER_SPEAKERS
         "allseries" -> ListKind.ALL_SERIES
         "ordertalks", "order" -> ListKind.ORDER_TALKS
+        "remastered" -> ListKind.REMASTERED
         else -> null
     }
 

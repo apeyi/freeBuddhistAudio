@@ -78,6 +78,26 @@ struct ToolIcon: View {
     }
 }
 
+/// Filter chip (search categories, list sort order): a grey pill; selected = page tint with
+/// page-colour text. Mirrors Android `FbaChip`.
+struct FbaChip: View {
+    let label: String
+    let selected: Bool
+    let action: () -> Void
+    @Environment(\.pageColors) private var page
+
+    var body: some View {
+        Button(action: action) {
+            Text(label).font(.subheadline.weight(.medium))
+                .padding(.horizontal, 14).padding(.vertical, 7)
+                .foregroundStyle(selected ? page.deep : FbaColors.black)
+                .background(selected ? page.tint : FbaColors.circle, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
 /// Text tabs under a page's description ("Tracks (n) | Related talks"): equal widths, a grey
 /// hairline under the row, and a 3pt underline in the page colour under the active tab.
 struct FbaTextTabs: View {

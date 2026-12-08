@@ -10,6 +10,12 @@ struct SearchResult: Identifiable, Equatable, Codable {
     /// Centre / place the talk was recorded at (used by the language filter).
     let centre: String
     let omOnly: Bool
+    /// Length of the talk, or of a whole series; 0 when FBA does not know it.
+    let durationSeconds: Int
+    /// Talks in a series, collection, speaker, place or year; 0 when not given.
+    let talkCount: Int
+    /// The speaker's slug (talks and series), for links to the speaker's page.
+    let speakerSlug: String
 
     // Includes the path: series and talk numbers are separate namespaces on FBA,
     // so two results can legitimately share a catNum (duplicate ids break ForEach).
@@ -24,7 +30,8 @@ struct SearchResult: Identifiable, Equatable, Codable {
 
     init(catNum: String, title: String = "", speaker: String = "",
          imageUrl: String = "", path: String = "", year: Int = 0,
-         centre: String = "", omOnly: Bool = false) {
+         centre: String = "", omOnly: Bool = false,
+         durationSeconds: Int = 0, talkCount: Int = 0, speakerSlug: String = "") {
         self.catNum = catNum
         self.title = title
         self.speaker = speaker
@@ -33,6 +40,9 @@ struct SearchResult: Identifiable, Equatable, Codable {
         self.year = year
         self.centre = centre
         self.omOnly = omOnly
+        self.durationSeconds = durationSeconds
+        self.talkCount = talkCount
+        self.speakerSlug = speakerSlug
     }
 
     init(from decoder: Decoder) throws {
@@ -45,5 +55,8 @@ struct SearchResult: Identifiable, Equatable, Codable {
         year = try c.decodeIfPresent(Int.self, forKey: .year) ?? 0
         centre = try c.decodeIfPresent(String.self, forKey: .centre) ?? ""
         omOnly = try c.decodeIfPresent(Bool.self, forKey: .omOnly) ?? false
+        durationSeconds = try c.decodeIfPresent(Int.self, forKey: .durationSeconds) ?? 0
+        talkCount = try c.decodeIfPresent(Int.self, forKey: .talkCount) ?? 0
+        speakerSlug = try c.decodeIfPresent(String.self, forKey: .speakerSlug) ?? ""
     }
 }
