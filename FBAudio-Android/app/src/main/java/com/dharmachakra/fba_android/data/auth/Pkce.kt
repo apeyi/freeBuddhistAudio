@@ -28,7 +28,10 @@ object Pkce {
             "&redirect_uri=${enc(REDIRECT_URI)}" +
             "&code_challenge=${enc(challenge(verifier))}" +
             "&code_challenge_method=S256" +
-            "&state=${enc(state)}"
+            "&state=${enc(state)}" +
+            // Always show the login form, so whoever holds the phone signs in as themselves
+            // even when the browser still has someone else's session (shared phones).
+            "&prompt=login"
     }
 
     /** True for the sign-in return address (and nothing else on the site). */

@@ -41,6 +41,7 @@ class MyFbaViewModel @Inject constructor(
     private val recentlyListenedDao: RecentlyListenedDao,
     private val downloads: com.dharmachakra.fba_android.data.repository.DownloadRepository,
     private val resolver: com.dharmachakra.fba_android.player.PlaybackResolver,
+    private val usage: com.dharmachakra.fba_android.data.usage.UsageTracker,
 ) : ViewModel() {
 
     /** Mark a talk finished (Continue listening swipe): it leaves the list. */
@@ -48,6 +49,7 @@ class MyFbaViewModel @Inject constructor(
         viewModelScope.launch {
             recentlyListenedDao.markFinished(catNum)
             resolver.prefs.edit().remove("last_position_$catNum").remove("last_track_index_$catNum").apply()
+            usage.onFinished(catNum)       // listening to it again is a new play
             history.markFinished(catNum)   // and on the account, when signed in
         }
     }

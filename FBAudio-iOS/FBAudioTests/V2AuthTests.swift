@@ -31,6 +31,7 @@ final class V2AuthTests: XCTestCase {
         XCTAssertEqual(value("code_challenge"), Pkce.challenge("verifier"))
         XCTAssertEqual(value("code_challenge_method"), "S256")
         XCTAssertEqual(value("state"), "st/ate")
+        XCTAssertEqual(value("prompt"), "login", "always asks for the login form")
     }
 
     func testRedirectNeedsTheStateThisAppSent() {

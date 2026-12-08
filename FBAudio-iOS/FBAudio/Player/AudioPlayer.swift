@@ -43,6 +43,10 @@ class AudioPlayer: ObservableObject {
     @Published var versionLocked = false
 
     private var player: AVPlayer?
+    /// Listening time for FBA's anonymous play count: the last tick while playing, and
+    /// the seconds not yet handed to `UsageTracker`.
+    private var listenTick: Date?
+    private var listenedUnsent: TimeInterval = 0
     private var timeObserver: Any?
     private var statusObserver: NSKeyValueObservation?
     private var rateObserver: NSKeyValueObservation?
@@ -151,6 +155,8 @@ class AudioPlayer: ObservableObject {
         playingFromTab = section.tab
         // Mirror the website's history so web and app listening stay in step.
         Task { await HistoryRepository.shared.recordStreamStart(talk.catNum) }
+        listenTick = nil
+        listenedUnsent = 0
 
         // Set duration from metadata immediately (player will update when ready)
         let metaDuration = talk.tracks[safe: trackIndex]?.durationSeconds ?? talk.durationSeconds
@@ -329,12 +335,26 @@ class AudioPlayer: ObservableObject {
 
     private func handleTimeUpdate(_ time: CMTime) {
         currentPosition = time.seconds.isFinite ? time.seconds : 0
+        countListening()
 
         // Auto-save every 5 seconds
         if isPlaying && Date().timeIntervalSince(lastSaveTime) > 5 {
             lastSaveTime = Date()
             savePlaybackState()
         }
+    }
+
+    /// Adds the time listened since the last tick and hands it to the anonymous play
+    /// count every few seconds. Gaps (stalls, a paused player) are not listening.
+    private func countListening() {
+        guard isPlaying, let talk = currentTalk else { listenTick = nil; return }
+        let now = Date()
+        if let last = listenTick { listenedUnsent += min(max(now.timeIntervalSince(last), 0), 2) }
+        listenTick = now
+        guard listenedUnsent >= 5 else { return }
+        let seconds = listenedUnsent
+        listenedUnsent = 0
+        Task { await UsageTracker.shared.listened(catNum: talk.catNum, seconds: seconds) }
     }
 
     private func handleTrackEnded() {
@@ -352,6 +372,7 @@ class AudioPlayer: ObservableObject {
         } else {
             if sleepOption == .endOfTrack || sleepOption == .endOfTalk { setSleepTimer(.off) }
             isPlaying = false
+            Task { await UsageTracker.shared.finished(catNum: talk.catNum) }
             savePlaybackState() // records "completed" in recently listened
             // Clear the resume point so replaying starts from the beginning
             // instead of "resuming" the final 10 seconds.

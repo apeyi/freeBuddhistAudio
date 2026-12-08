@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import com.dharmachakra.fba_android.ui.DeepLink
 import com.dharmachakra.fba_android.ui.FBAApp
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -22,6 +23,14 @@ class MainActivity : ComponentActivity() {
     // than re-calling setContent from onNewIntent, which would rebuild the whole
     // composition and wipe the back stack).
     private val pendingDeepLink = mutableStateOf<DeepLink?>(null)
+
+    @Inject lateinit var usage: com.dharmachakra.fba_android.data.usage.UsageTracker
+
+    override fun onStart() {
+        super.onStart()
+        // FBA's anonymous counts: an install, and one "in use" per calendar month.
+        usage.onAppActive()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

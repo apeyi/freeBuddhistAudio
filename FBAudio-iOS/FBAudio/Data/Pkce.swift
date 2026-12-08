@@ -36,6 +36,9 @@ enum Pkce {
             URLQueryItem(name: "code_challenge", value: challenge(verifier)),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
             URLQueryItem(name: "state", value: state),
+            // Always show the login form, so whoever holds the phone signs in as themselves
+            // even when the browser still has someone else's session (shared phones).
+            URLQueryItem(name: "prompt", value: "login"),
         ]
         return c?.url
     }
