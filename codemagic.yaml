@@ -61,6 +61,8 @@ workflows:
           xcrun simctl install "$SIM_ID" "$APP"
           ACCENT=${SCREENSHOT_ACCENT:-fbaChestnut}
           shot() { sleep "$2"; xcrun simctl io "$SIM_ID" screenshot ~/screens/"$1".png; }
+          # The first launch after installing is slow and used to give a black first shot.
+          xcrun simctl launch "$SIM_ID" "$BUNDLE" -fbaAccent "$ACCENT"; sleep 15
           for TAB in 0 1 2 3 4; do
             xcrun simctl terminate "$SIM_ID" "$BUNDLE" 2>/dev/null
             xcrun simctl launch "$SIM_ID" "$BUNDLE" -fbaAccent "$ACCENT" -fbaTab "$TAB"
@@ -81,6 +83,18 @@ workflows:
             xcrun simctl launch "$SIM_ID" "$BUNDLE" -fbaAccent "$ACCENT" -fbaRoute "$R"
             shot "myfba-$R" 8
           done
+          # Redesign pages: Talk languages, a podcast, transcript and podcast search, the reader
+          launch() {
+            NAME="$1"; shift
+            xcrun simctl terminate "$SIM_ID" "$BUNDLE" 2>/dev/null
+            xcrun simctl launch "$SIM_ID" "$BUNDLE" -fbaAccent "$ACCENT" "$@"
+            shot "$NAME" 12
+          }
+          launch myfba-languages -fbaRoute languages
+          launch podcast-dharmabytes -fbaRoute podcast:dharmabytes
+          launch search-transcripts -fbaTab 3 -fbaSearch psychotherapy -fbaSearchCategory transcripts
+          launch search-podcasts -fbaTab 3 -fbaSearch freedom -fbaSearchCategory podcasts
+          launch reader-text -fbaRoute text:FBA165 -fbaSearch protestant
           ls -la ~/screens
           true
 

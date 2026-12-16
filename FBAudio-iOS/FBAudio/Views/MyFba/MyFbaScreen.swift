@@ -104,6 +104,9 @@ struct MyFbaScreen: View {
         .onChange(of: scenePhase) { phase in if phase == .active { refresh() } }
         .onChange(of: auth.state.loggedIn) { _ in refresh() }
         .onChange(of: player.currentTalk?.catNum) { _ in refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: CloudSync.historyChangedNotification)) { _ in
+            recent = PersistenceManager.shared.getRecentlyListened()
+        }
         .sheet(isPresented: $showAccount) { accountSheet }
         .task(id: settings.followedPodcasts) { await loadFollowedPodcasts() }
     }

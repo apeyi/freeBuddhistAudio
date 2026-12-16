@@ -18,7 +18,22 @@ final class AppSettings: ObservableObject {
 
     /// Podcasts followed in this app (their slugs): their new episodes show first in Explore and on My FBA.
     @Published private(set) var followedPodcasts: Set<String> {
-        didSet { defaults.set(followedPodcasts.sorted(), forKey: Self.followedPodcastsKey) }
+        didSet {
+            defaults.set(followedPodcasts.sorted(), forKey: Self.followedPodcastsKey)
+            CloudSync.shared.preferenceChanged(.followedPodcasts)
+        }
+    }
+
+    /// The whole set at once: what iCloud holds (see `CloudSync`).
+    func replaceFollowedPodcasts(_ slugs: Set<String>) { followedPodcasts = slugs }
+
+    /// Sync with iCloud (default on): listening history and a few preferences are kept in the
+    /// listener's own iCloud. See `CloudSync`.
+    @Published var iCloudSync: Bool {
+        didSet {
+            defaults.set(iCloudSync, forKey: CloudSync.enabledKey)
+            if iCloudSync { CloudSync.shared.start() }
+        }
     }
 
     func setPodcastFollowed(_ slug: String, followed: Bool) {
@@ -28,7 +43,10 @@ final class AppSettings: ObservableObject {
     /// Talk languages: ISO codes whose talks appear in the site lists and search
     /// (default English; empty = every language).
     @Published var talkLanguages: Set<String> {
-        didSet { defaults.set(talkLanguages.sorted(), forKey: Self.talkLanguagesKey) }
+        didSet {
+            defaults.set(talkLanguages.sorted(), forKey: Self.talkLanguagesKey)
+            CloudSync.shared.preferenceChanged(.talkLanguages)
+        }
     }
 
     /// True while only English is ticked: menus and lists then hide entries marked as another language.
@@ -36,7 +54,10 @@ final class AppSettings: ObservableObject {
 
     /// Play the next talk automatically, 10 seconds after a talk ends (default off).
     @Published var autoplayNext: Bool {
-        didSet { defaults.set(autoplayNext, forKey: Self.autoplayNextKey) }
+        didSet {
+            defaults.set(autoplayNext, forKey: Self.autoplayNextKey)
+            CloudSync.shared.preferenceChanged(.autoplayNext)
+        }
     }
 
     /// The transcript reader's text size: an index into `TranscriptText.textSizes`.
@@ -57,6 +78,7 @@ final class AppSettings: ObservableObject {
     init() {
         wifiOnlyDownloads = defaults.bool(forKey: Self.wifiOnlyDownloadsKey)
         followedPodcasts = Set(defaults.stringArray(forKey: Self.followedPodcastsKey) ?? [])
+        iCloudSync = defaults.object(forKey: CloudSync.enabledKey) as? Bool ?? true
         // Someone updating keeps what the old English only switch said.
         let storedLanguages = defaults.stringArray(forKey: Self.talkLanguagesKey)
         let legacyEnglishOnly = defaults.object(forKey: Self.englishOnlyKey) as? Bool
@@ -74,6 +96,7 @@ final class AppSettings: ObservableObject {
 
     func setRemasterChoice(_ catNum: String, useRemaster: Bool) {
         defaults.set(useRemaster, forKey: "remaster_\(catNum)")
+        CloudSync.shared.remasterChoiceChanged(catNum, useRemaster: useRemaster)
     }
 
     /// Resolved choice for a talk: explicit per-talk choice, else the global default.

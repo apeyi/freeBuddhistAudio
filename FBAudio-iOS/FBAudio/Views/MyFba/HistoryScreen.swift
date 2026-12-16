@@ -70,6 +70,9 @@ struct HistoryScreen: View {
         .miniPlayerClearance()
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { recent = PersistenceManager.shared.getRecentlyListened() }
+        .onReceive(NotificationCenter.default.publisher(for: CloudSync.historyChangedNotification)) { _ in
+            recent = PersistenceManager.shared.getRecentlyListened()
+        }
     }
 
     private var subtitle: String? {

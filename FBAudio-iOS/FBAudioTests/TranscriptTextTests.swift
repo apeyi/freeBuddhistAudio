@@ -156,4 +156,59 @@ final class TranscriptTextTests: XCTestCase {
         XCTAssertEqual(TranscriptText.scrollFraction(offset: -5, length: 1000), 0, accuracy: 0.001)
         XCTAssertEqual(TranscriptText.scrollFraction(offset: 0, length: 0), 1.0 / 3.0, accuracy: 0.001)
     }
+
+    /// A text converted from a printed page: no paragraph tags, a `<br>` after every printed line.
+    private func printedPage() -> String {
+        let full = "Friends of the Western Buddhist Order and the English Sangha, we English Buddhists"
+        var lines = ["<b>The</b> <b>FWBO</b> <b>and</b> <b>Buddhism</b>"]
+        for paragraph in 1...4 {
+            for _ in 0..<8 { lines.append("\(full) \(paragraph)") }
+            lines.append("are so deeply enmeshed in the attitudes and ideas of the long journey of self-")
+            lines.append("discovery, and that is something which, on the evidence provided here, <mark>matters")
+            lines.append("greatly</mark> to all of us here.")
+        }
+        return lines.joined(separator: " <br/>\n")
+    }
+
+    func testATextWithABreakAfterEveryPrintedLineIsJoinedBackIntoParagraphs() {
+        let paragraphs = TranscriptText.parse(printedPage())
+        XCTAssertEqual(paragraphs.count, 5)
+        guard paragraphs.count == 5 else { return }
+        XCTAssertEqual(paragraphs[0].text, "The FWBO and Buddhism")
+        XCTAssertTrue(paragraphs[0].isHeading)
+        XCTAssertFalse(paragraphs.contains { $0.text.contains("\n") })
+        let first = paragraphs[1]
+        XCTAssertTrue(first.text.hasPrefix("Friends of the Western Buddhist Order"))
+        XCTAssertTrue(first.text.hasSuffix("journey of self-discovery, and that is something which, on the evidence provided here, matters greatly to all of us here."))
+        // A match that ran over a line end is still one match.
+        XCTAssertEqual(TranscriptText.matchCount(paragraphs), 4)
+        XCTAssertEqual(first.marks.map { first.substring($0) }, ["matters greatly"])
+    }
+
+    func testAFewLinesWithBreaksStayAsLines() {
+        let verse = TranscriptText.parse("<p>All things are led by mind,<br/>mind is their chief,<br/>mind-made are they.</p>")
+        XCTAssertEqual(verse.map(\.text), ["All things are led by mind,\nmind is their chief,\nmind-made are they."])
+    }
+
+    func testAVeryLongParagraphIsCutAtSentenceEndsAndKeepsItsMatches() {
+        let sentence = "This is one sentence of a talk with a <mark>word</mark> in it. "
+        let whole = String(repeating: sentence, count: 200)
+        let long = TranscriptText.parse("<p>" + whole + "</p>")
+        XCTAssertGreaterThan(long.count, 1)
+        XCTAssertTrue(long.allSatisfy { ($0.text as NSString).length <= TranscriptText.maxParagraph })
+        XCTAssertTrue(long.allSatisfy { $0.text.hasPrefix("This is one sentence") && $0.text.hasSuffix("in it.") })
+        XCTAssertEqual(TranscriptText.matchCount(long), 200)
+        XCTAssertTrue(long.allSatisfy { p in p.marks.allSatisfy { p.substring($0) == "word" } })
+        let plain = whole.replacingOccurrences(of: "<mark>", with: "").replacingOccurrences(of: "</mark>", with: "")
+            .trimmingCharacters(in: .whitespaces)
+        XCTAssertEqual(long.map(\.text).joined(separator: " "), plain)
+
+        // No full stops at all: cut at spaces.
+        let list = TranscriptText.parsePlain(String(repeating: "word ", count: 2000))
+        XCTAssertGreaterThan(list.count, 1)
+        XCTAssertTrue(list.allSatisfy {
+            ($0.text as NSString).length <= TranscriptText.maxParagraph && !$0.text.hasPrefix(" ") && !$0.text.hasSuffix(" ")
+        })
+        XCTAssertEqual(list.reduce(0) { $0 + $1.text.components(separatedBy: " ").count }, 2000)
+    }
 }

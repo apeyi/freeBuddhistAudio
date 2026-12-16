@@ -32,3 +32,20 @@ two external steps; files are ready in `docs/well-known/`.
    (snippet in `docs/well-known/README.md`) and rebuild via `ios-testflight`.
 4. Verify: `adb shell pm get-app-links com.dharmachakra.fba_android` →
    `verified`; on iOS long-press a talk link in Notes → "Open in FBAudio".
+
+## iCloud sync (iOS): switch it on
+
+**Status:** built behind `FeatureFlags.iCloudSync` (off). Listening history and four
+preferences (talk languages, autoplay, followed podcasts, remastered choice per talk) sync
+through the iCloud key-value store (`CloudSync`, rules in `CloudSyncRules`, unit-tested).
+It has never run against iCloud: the simulator builds in CI are unsigned.
+
+1. **Apple:** Account Holder enables *iCloud* on the `com.dharmachakra.fba` App ID
+   (Key-value storage only; no CloudKit container is needed).
+2. Add to the `entitlements.properties` of the FBAudio target in `FBAudio-iOS/project.yml`:
+   `com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(CFBundleIdentifier)`
+3. Set `FeatureFlags.iCloudSync = true` and build via `ios-testflight` (the workflow fetches a
+   fresh App Store profile, which then carries the entitlement).
+4. Verify on two devices with the same Apple ID: play a talk on one, open My FBA on the
+   other within a minute or so; toggle a Talk language; "Clear listening history" on one
+   empties the other. Also delete and reinstall the app: the history comes back.

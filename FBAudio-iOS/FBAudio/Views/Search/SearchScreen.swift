@@ -103,6 +103,15 @@ struct SearchScreen: View {
             if category == .transcripts && !transcripts.query.isEmpty { searchTexts(transcripts.query) }
         }
         .task {
+            // Debug/CI hook: `-fbaSearch <term> [-fbaSearchCategory transcripts|podcasts|...]` searches at launch.
+            if query.isEmpty, UserDefaults.standard.string(forKey: "fbaRoute") == nil,
+               let term = UserDefaults.standard.string(forKey: "fbaSearch"), !term.isEmpty {
+                let name = (UserDefaults.standard.string(forKey: "fbaSearchCategory") ?? "audio").lowercased()
+                let chosen = SearchCategory.allCases.first { $0.rawValue.lowercased() == name } ?? .audio
+                category = chosen
+                query = term
+                search(in: chosen)
+            }
             if languages.isEmpty {
                 let order = ["en", "hi", "de", "es", "fr", "nl", "no", "pl", "pt", "ru", "fi", "sv"]
                 languages = await ContentRepository.shared.getLanguages().sorted {

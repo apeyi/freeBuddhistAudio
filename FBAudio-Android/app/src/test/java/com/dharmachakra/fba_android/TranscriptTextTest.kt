@@ -113,4 +113,58 @@ class TranscriptTextTest {
         assertTrue(q.all { it.span.end - it.span.start <= 50 })
         assertEquals(text, q.joinToString("") { text.substring(it.span.start, it.span.end) })
     }
+
+    /** A text converted from a printed page: no paragraph tags, a `<br>` after every printed line. */
+    private fun printedPage(): String {
+        val full = "Friends of the Western Buddhist Order and the English Sangha, we English Buddhists"
+        val lines = ArrayList<String>()
+        lines.add("<b>The</b> <b>FWBO</b> <b>and</b> <b>Buddhism</b>")
+        repeat(4) { paragraph ->
+            repeat(8) { lines.add("$full ${paragraph + 1}") }
+            lines.add("are so deeply enmeshed in the attitudes and ideas of the long journey of self-")
+            lines.add("discovery, and that is something which, on the evidence provided here, <mark>matters")
+            lines.add("greatly</mark> to all of us here.")
+        }
+        return lines.joinToString(" <br/>\n")
+    }
+
+    @Test
+    fun `a text with a break after every printed line is joined back into paragraphs`() {
+        val paragraphs = TranscriptText.parse(printedPage())
+        assertEquals(5, paragraphs.size)
+        assertEquals("The FWBO and Buddhism", paragraphs[0].text)
+        assertTrue(paragraphs[0].isHeading)
+        assertTrue(paragraphs.none { it.text.contains('\n') })
+        val first = paragraphs[1]
+        assertTrue(first.text.startsWith("Friends of the Western Buddhist Order"))
+        assertTrue(first.text.endsWith("journey of self-discovery, and that is something which, on the evidence provided here, matters greatly to all of us here."))
+        // A match that ran over a line end is still one match.
+        assertEquals(4, TranscriptText.matchCount(paragraphs))
+        assertEquals("matters greatly", first.text.substring(first.marks[0].start, first.marks[0].end))
+    }
+
+    @Test
+    fun `a few lines with breaks stay as lines`() {
+        val verse = TranscriptText.parse("<p>All things are led by mind,<br/>mind is their chief,<br/>mind-made are they.</p>")
+        assertEquals(1, verse.size)
+        assertEquals("All things are led by mind,\nmind is their chief,\nmind-made are they.", verse[0].text)
+    }
+
+    @Test
+    fun `a very long paragraph is cut at sentence ends and keeps its matches`() {
+        val sentence = "This is one sentence of a talk with a <mark>word</mark> in it. "
+        val long = TranscriptText.parse("<p>" + sentence.repeat(200) + "</p>")
+        assertTrue(long.size > 1)
+        assertTrue(long.all { it.text.length <= TranscriptText.MAX_PARAGRAPH })
+        assertTrue(long.all { it.text.startsWith("This is one sentence") && it.text.endsWith("in it.") })
+        assertEquals(200, TranscriptText.matchCount(long))
+        assertTrue(long.all { p -> p.marks.all { p.text.substring(it.start, it.end) == "word" } })
+        assertEquals(sentence.repeat(200).replace("<mark>", "").replace("</mark>", "").trim(), long.joinToString(" ") { it.text })
+
+        // No full stops at all: cut at spaces.
+        val list = TranscriptText.parsePlain("word ".repeat(2000))
+        assertTrue(list.size > 1)
+        assertTrue(list.all { it.text.length <= TranscriptText.MAX_PARAGRAPH && !it.text.startsWith(" ") && !it.text.endsWith(" ") })
+        assertEquals(2000, list.sumOf { it.text.split(" ").size })
+    }
 }

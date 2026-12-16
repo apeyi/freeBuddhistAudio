@@ -180,6 +180,9 @@ struct ExploreScreen: View {
         .miniPlayerClearance()
         .navigationBarHidden(true)
         .onAppear { recent = PersistenceManager.shared.getRecentlyListened() }
+        .onReceive(NotificationCenter.default.publisher(for: CloudSync.historyChangedNotification)) { _ in
+            recent = PersistenceManager.shared.getRecentlyListened()
+        }
         .task { await load() }
         .task { await loadPodcasts() }
     }

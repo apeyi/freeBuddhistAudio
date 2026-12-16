@@ -172,6 +172,136 @@ enum TranscriptText {
         }
         append(source.substring(from: pos))
         flush()
+        return out.flatMap { reflow($0) }.flatMap { cap($0) }
+    }
+
+    // Some texts are conversions of a printed page: no paragraph tags, and a `<br>` at the end
+    // of every printed line. Shown as they come they would be one enormous paragraph of short
+    // lines, so their lines are joined back into paragraphs. Mirrors Android.
+
+    /// A block with at least this many lines, most of them of prose length, is a hard-wrapped text.
+    private static let hardWrapLines = 30
+    private static let proseLine = 50
+
+    /// No paragraph is longer than this; a longer one is cut at sentence ends into parts of about half of it.
+    static let maxParagraph = 3000
+
+    private static let lineEndRegex = regex(#"[.!?…:]["'”’)\]]*$"#)
+
+    /// The lines of `text` (it has a new line where the HTML had `<br>`), trimmed; blank ones are left out.
+    private static func lines(_ ns: NSString) -> [Span] {
+        var out: [Span] = []
+        var start = 0
+        while start <= ns.length {
+            var end = start
+            while end < ns.length && ns.character(at: end) != 10 { end += 1 }
+            var a = start
+            var b = end
+            while a < b && isSpace(ns.character(at: a)) { a += 1 }
+            while b > a && isSpace(ns.character(at: b - 1)) { b -= 1 }
+            if b > a { out.append(Span(start: a, end: b)) }
+            start = end + 1
+        }
+        return out
+    }
+
+    /// `parts` of `p`'s text joined into one paragraph, with a space between them (none after a
+    /// hyphen at a line end). Marks and bold follow their text; one that ran over a join stays whole.
+    private static func rebuild(_ p: Paragraph, _ ns: NSString, _ parts: [Span]) -> Paragraph? {
+        guard let first = parts.first, let last = parts.last else { return nil }
+        let text = NSMutableString()
+        var at: [Int] = []
+        for part in parts {
+            if text.length > 0 && text.character(at: text.length - 1) != 45 { text.append(" ") }
+            at.append(text.length)
+            text.append(ns.substring(with: NSRange(location: part.start, length: part.end - part.start)))
+        }
+        if text.length == 0 { return nil }
+        func move(_ spans: [Span]) -> [Span] {
+            var moved: [Span] = []
+            for s in spans where s.end > first.start && s.start < last.end {
+                var start = -1
+                var end = -1
+                for (i, part) in parts.enumerated() {
+                    let a = max(s.start, part.start)
+                    let b = min(s.end, part.end)
+                    if a < b {
+                        if start < 0 { start = at[i] + a - part.start }
+                        end = at[i] + b - part.start
+                    }
+                }
+                if start >= 0 { moved.append(Span(start: start, end: end)) }
+            }
+            return moved
+        }
+        return Paragraph(text: text as String, marks: move(p.marks), bold: move(p.bold))
+    }
+
+    /// A hard-wrapped block as paragraphs. A paragraph ends at a line much shorter than the
+    /// others (a heading, a last line), or at a shorter line that ends a sentence.
+    private static func reflow(_ p: Paragraph) -> [Paragraph] {
+        let ns = p.text as NSString
+        if ns.range(of: "\n").location == NSNotFound { return [p] }
+        let all = lines(ns)
+        if all.count < hardWrapLines { return [p] }
+        let typical = all.map { $0.end - $0.start }.sorted()[all.count / 2]
+        if typical < proseLine { return [p] }
+        var out: [Paragraph] = []
+        var parts: [Span] = []
+        for line in all {
+            parts.append(line)
+            let length = line.end - line.start
+            var ends = length * 10 < typical * 6
+            if !ends && length * 10 < typical * 9 {
+                let range = NSRange(location: line.start, length: length)
+                ends = lineEndRegex.firstMatch(in: ns.substring(with: range), options: [],
+                                               range: NSRange(location: 0, length: length)) != nil
+            }
+            if ends {
+                if let built = rebuild(p, ns, parts) { out.append(built) }
+                parts.removeAll()
+            }
+        }
+        if !parts.isEmpty, let built = rebuild(p, ns, parts) { out.append(built) }
+        return out
+    }
+
+    /// `p`, or its parts when it is longer than `maxParagraph`.
+    private static func cap(_ p: Paragraph) -> [Paragraph] {
+        let ns = p.text as NSString
+        if ns.length <= maxParagraph { return [p] }
+        var out: [Paragraph] = []
+        var start = -1
+        var end = 0
+        func cut() {
+            if start < 0 { return }
+            var a = start
+            var b = end
+            while a < b && isSpace(ns.character(at: a)) { a += 1 }
+            while b > a && isSpace(ns.character(at: b - 1)) { b -= 1 }
+            if b > a, let built = rebuild(p, ns, [Span(start: a, end: b)]) { out.append(built) }
+            start = -1
+        }
+        for sentence in sentences(p.text) {
+            var from = sentence.start
+            // A sentence too long on its own (a list, a text with no full stops) is cut at spaces.
+            while sentence.end - from > maxParagraph {
+                cut()
+                // The last space at or before `from + maxParagraph`, as Kotlin's `lastIndexOf`.
+                let found = ns.range(of: " ", options: .backwards,
+                                     range: NSRange(location: 0, length: min(from + maxParagraph + 1, ns.length)))
+                var to = found.location == NSNotFound ? -1 : found.location
+                if to <= from { to = from + maxParagraph }
+                start = from
+                end = to
+                cut()
+                from = to
+            }
+            if start >= 0 && sentence.end - start > maxParagraph / 2 { cut() }
+            if start < 0 { start = from }
+            end = sentence.end
+        }
+        cut()
         return out
     }
 
@@ -188,7 +318,7 @@ enum TranscriptText {
         return pieces
             .map { collapseSpaces($0).trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
-            .map { Paragraph(text: $0) }
+            .flatMap { cap(Paragraph(text: $0)) }
     }
 
     /// A search result's excerpt (`excerptHtml`): one line of text with its matches.

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The Now Playing bar while a transcript is being read aloud: speaker image, title,
-/// "Read aloud · device voice", pause or play, and (when paused) a button to stop. It sits above
+/// "Read aloud · iPhone voice" (the spec's wording; "iPad voice" on iPad), pause or play, and (when paused) a button to stop. It sits above
 /// the talk's Now Playing bar; tapping it goes back to the text. Mirrors Android `ReadAloudBar`.
 struct ReadAloudBar: View {
     /// Open the reader the reading was started from.
@@ -33,7 +33,7 @@ struct ReadAloudBar: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(FbaColors.black)
                     .lineLimit(1)
-                Text("Read aloud · device voice")
+                Text(UIDevice.current.userInterfaceIdiom == .pad ? "Read aloud · iPad voice" : "Read aloud · iPhone voice")
                     .font(.footnote)
                     .foregroundStyle(FbaColors.meta)
                     .lineLimit(1)

@@ -79,11 +79,23 @@ class PersistenceManager {
     }
 
     /// Overwrite the whole list (used by the account history sync).
-    func replaceRecentlyListened(_ list: [RecentlyListened]) {
+    /// `fromCloud`: the list is what the iCloud sync just merged, so it needs no sync of its own.
+    func replaceRecentlyListened(_ list: [RecentlyListened], fromCloud: Bool = false) {
         let trimmed = Array(list.prefix(maxRecentlyListened))
         if let data = try? JSONEncoder().encode(trimmed) {
             defaults.set(data, forKey: recentlyListenedKey)
         }
+        if !fromCloud { CloudSync.historyChanged() }
+    }
+
+    /// A resume point that came from another device through iCloud.
+    func setResumePoint(_ catNum: String, trackIndex: Int, positionMs: Int64) {
+        defaults.set(positionMs, forKey: "last_position_\(catNum)")
+        defaults.set(trackIndex, forKey: "last_track_index_\(catNum)")
+    }
+
+    func clearResumePoint(_ catNum: String) {
+        for prefix in ["last_position_", "last_track_index_"] { defaults.removeObject(forKey: prefix + catNum) }
     }
 
     func updateRecentlyListened(_ entry: RecentlyListened) {
@@ -96,6 +108,7 @@ class PersistenceManager {
         if let data = try? JSONEncoder().encode(list) {
             defaults.set(data, forKey: recentlyListenedKey)
         }
+        CloudSync.historyChanged()
     }
 
     /// Mark a talk finished (Continue listening swipe): it leaves the list; its resume point goes.

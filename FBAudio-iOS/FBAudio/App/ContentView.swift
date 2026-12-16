@@ -172,9 +172,20 @@ struct ContentView: View {
             // Debug/CI hook: `-fbaRoute settings|languages|help|continue|history` opens a My FBA page.
             let routes: [String: Route] = ["settings": .settings, "languages": .talkLanguages, "help": .help,
                                            "continue": .continueListening, "history": .history]
-            if let name = UserDefaults.standard.string(forKey: "fbaRoute"), let route = routes[name] {
-                selectedTab = Tab.myFba
-                myFbaPath.append(route)
+            if let name = UserDefaults.standard.string(forKey: "fbaRoute") {
+                if let route = routes[name] {
+                    selectedTab = Tab.myFba
+                    myFbaPath.append(route)
+                } else if name.hasPrefix("podcast:") {
+                    // `-fbaRoute podcast:<slug>` opens a podcast's page on Explore.
+                    selectedTab = Tab.explore
+                    explorePath.append(Route.podcast(String(name.dropFirst("podcast:".count))))
+                } else if name.hasPrefix("text:") {
+                    // `-fbaRoute text:<id>` opens the transcript reader on Search; `-fbaSearch <term>` marks the term.
+                    selectedTab = Tab.search
+                    let term = UserDefaults.standard.string(forKey: "fbaSearch") ?? ""
+                    searchPath.append(Route.text(String(name.dropFirst("text:".count)), term))
+                }
             }
         }
         .alert("Delete download?", isPresented: $player.showDeleteDownloadPrompt) {

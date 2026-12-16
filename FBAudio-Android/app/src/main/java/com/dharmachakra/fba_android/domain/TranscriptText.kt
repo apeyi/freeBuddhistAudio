@@ -86,12 +86,136 @@ object TranscriptText {
         }
         append(html.substring(pos))
         flush()
-        return out
+        return out.flatMap { reflow(it) }.flatMap { cap(it) }
     }
 
     /** A plain-text transcript (a downloaded copy): blank lines separate paragraphs. */
     fun parsePlain(text: String): List<Paragraph> =
-        text.split(Regex("\\n\\s*\\n")).map { SPACE.replace(it, " ").trim() }.filter { it.isNotEmpty() }.map { Paragraph(it) }
+        text.split(Regex("\\n\\s*\\n")).map { SPACE.replace(it, " ").trim() }.filter { it.isNotEmpty() }
+            .flatMap { cap(Paragraph(it)) }
+
+    // Some texts are conversions of a printed page: no paragraph tags, and a `<br>` at the end
+    // of every printed line. Shown as they come they would be one enormous paragraph of short
+    // lines, so their lines are joined back into paragraphs.
+
+    /** A block with at least this many lines, most of them of prose length, is a hard-wrapped text. */
+    private const val HARD_WRAP_LINES = 30
+    private const val PROSE_LINE = 50
+
+    /** No paragraph is longer than this; a longer one is cut at sentence ends into parts of about half of it. */
+    const val MAX_PARAGRAPH = 3000
+
+    private val LINE_END = Regex("[.!?…:][\"'”’)\\]]*$")
+
+    /** The lines of [text] (it has a new line where the HTML had `<br>`), trimmed; blank ones are left out. */
+    private fun lines(text: String): List<Span> {
+        val out = ArrayList<Span>()
+        var start = 0
+        while (start <= text.length) {
+            var end = text.indexOf('\n', start)
+            if (end < 0) end = text.length
+            var a = start
+            var b = end
+            while (a < b && text[a].isWhitespace()) a++
+            while (b > a && text[b - 1].isWhitespace()) b--
+            if (b > a) out.add(Span(a, b))
+            start = end + 1
+        }
+        return out
+    }
+
+    /**
+     * [parts] of [p]'s text joined into one paragraph, with a space between them (none after a
+     * hyphen at a line end). Marks and bold follow their text; one that ran over a join stays whole.
+     */
+    private fun rebuild(p: Paragraph, parts: List<Span>): Paragraph? {
+        val text = StringBuilder()
+        val at = IntArray(parts.size)
+        parts.forEachIndexed { i, part ->
+            if (text.isNotEmpty() && !text.endsWith("-")) text.append(' ')
+            at[i] = text.length
+            text.append(p.text, part.start, part.end)
+        }
+        if (text.isEmpty()) return null
+        val from = parts.first().start
+        val to = parts.last().end
+        fun move(spans: List<Span>) = spans.mapNotNull { s ->
+            if (s.end <= from || s.start >= to) return@mapNotNull null
+            var start = -1
+            var end = -1
+            parts.forEachIndexed { i, part ->
+                val a = maxOf(s.start, part.start)
+                val b = minOf(s.end, part.end)
+                if (a < b) {
+                    if (start < 0) start = at[i] + a - part.start
+                    end = at[i] + b - part.start
+                }
+            }
+            if (start >= 0) Span(start, end) else null
+        }
+        return Paragraph(text.toString(), move(p.marks), move(p.bold))
+    }
+
+    /**
+     * A hard-wrapped block as paragraphs. A paragraph ends at a line much shorter than the
+     * others (a heading, a last line), or at a shorter line that ends a sentence.
+     */
+    private fun reflow(p: Paragraph): List<Paragraph> {
+        if (!p.text.contains('\n')) return listOf(p)
+        val lines = lines(p.text)
+        if (lines.size < HARD_WRAP_LINES) return listOf(p)
+        val typical = lines.map { it.end - it.start }.sorted()[lines.size / 2]
+        if (typical < PROSE_LINE) return listOf(p)
+        val out = ArrayList<Paragraph>()
+        val parts = ArrayList<Span>()
+        for (line in lines) {
+            parts.add(line)
+            val length = line.end - line.start
+            val ends = length * 10 < typical * 6 ||
+                (length * 10 < typical * 9 && LINE_END.containsMatchIn(p.text.substring(line.start, line.end)))
+            if (ends) {
+                rebuild(p, parts)?.let { out.add(it) }
+                parts.clear()
+            }
+        }
+        if (parts.isNotEmpty()) rebuild(p, parts)?.let { out.add(it) }
+        return out
+    }
+
+    /** [p], or its parts when it is longer than [MAX_PARAGRAPH]. */
+    private fun cap(p: Paragraph): List<Paragraph> {
+        if (p.text.length <= MAX_PARAGRAPH) return listOf(p)
+        val out = ArrayList<Paragraph>()
+        var start = -1
+        var end = 0
+        fun cut() {
+            if (start < 0) return
+            var a = start
+            var b = end
+            while (a < b && p.text[a].isWhitespace()) a++
+            while (b > a && p.text[b - 1].isWhitespace()) b--
+            if (b > a) rebuild(p, listOf(Span(a, b)))?.let { out.add(it) }
+            start = -1
+        }
+        for (sentence in sentences(p.text)) {
+            var from = sentence.start
+            // A sentence too long on its own (a list, a text with no full stops) is cut at spaces.
+            while (sentence.end - from > MAX_PARAGRAPH) {
+                cut()
+                var to = p.text.lastIndexOf(' ', from + MAX_PARAGRAPH)
+                if (to <= from) to = from + MAX_PARAGRAPH
+                start = from
+                end = to
+                cut()
+                from = to
+            }
+            if (start >= 0 && sentence.end - start > MAX_PARAGRAPH / 2) cut()
+            if (start < 0) start = from
+            end = sentence.end
+        }
+        cut()
+        return out
+    }
 
     /** A search result's excerpt (`excerptHtml`): one line of text with its matches. */
     fun excerpt(html: String?): Paragraph {

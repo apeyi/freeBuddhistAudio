@@ -17,8 +17,14 @@ struct FBAudioApp: App {
                 .fbaHourlyTheme(accentClock.accent)
                 // FBA's anonymous counts: an install, and one "in use" per calendar month.
                 .task { await UsageTracker.shared.appActive() }
+                .task { CloudSync.shared.start() }
                 .onChange(of: scenePhase) { phase in
-                    if phase == .active { Task { await UsageTracker.shared.appActive() } }
+                    if phase == .active {
+                        Task { await UsageTracker.shared.appActive() }
+                        CloudSync.shared.start()
+                    } else if phase == .background {
+                        CloudSync.shared.flush()
+                    }
                 }
         }
     }

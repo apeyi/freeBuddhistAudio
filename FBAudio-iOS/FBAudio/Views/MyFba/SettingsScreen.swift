@@ -32,6 +32,15 @@ struct SettingsScreen: View {
         return TalkLanguages.summary(settings.talkLanguages, names: names)
     }
 
+    private var historyFootnote: String {
+        guard FeatureFlags.iCloudSync else {
+            return "Removes the talks you've played and your place in them from this iPhone."
+        }
+        return "When on, your listening history, talk languages, autoplay choice, followed podcasts and "
+            + "remastered choices are kept in your own iCloud, so they follow you to your other Apple devices. "
+            + "Clearing removes the talks you've played and your place in them from this iPhone and iCloud."
+    }
+
     var body: some View {
         Form {
             Section {
@@ -59,9 +68,12 @@ struct SettingsScreen: View {
             }
 
             Section {
+                if FeatureFlags.iCloudSync {
+                    Toggle("Sync with iCloud", isOn: $settings.iCloudSync)
+                }
                 Button("Clear listening history", role: .destructive) { clearHistory = true }
             } header: { Text("Listening history") } footer: {
-                Text("Removes the talks you've played and your place in them from this iPhone.")
+                Text(historyFootnote)
             }
 
             Section("Storage") {
@@ -85,7 +97,9 @@ struct SettingsScreen: View {
         .task { languages = await ContentRepository.shared.getLanguages() }
         // Action sheet (SPEC): clear on this iPhone; when signed in, also from the FBA account; Cancel.
         .confirmationDialog("Clear listening history?", isPresented: $clearHistory, titleVisibility: .visible) {
-            Button("Clear on this iPhone", role: .destructive) { clear(alsoAccount: false) }
+            Button(FeatureFlags.iCloudSync ? "Clear on this iPhone and iCloud" : "Clear on this iPhone", role: .destructive) {
+                clear(alsoAccount: false)
+            }
             if auth.state.loggedIn {
                 Button("Also clear from my FBA account", role: .destructive) { clear(alsoAccount: true) }
             }
@@ -103,6 +117,7 @@ struct SettingsScreen: View {
 
     private func clear(alsoAccount: Bool) {
         PersistenceManager.shared.clearRecentlyListened()
+        CloudSync.shared.clearHistory()
         // The account forgets the whole history and every saved position, for good.
         if alsoAccount { Task { await HistoryRepository.shared.clearAccountHistory() } }
     }
