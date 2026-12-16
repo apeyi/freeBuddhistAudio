@@ -273,6 +273,8 @@ struct DetailScreen: View {
     }
 
     static func talkURL(_ catNum: String) -> URL {
+        // A podcast episode has no talk page on the site: Share and Copy link give the podcasts page.
+        if PodcastRules.isEpisode(catNum), let podcasts = URL(string: PodcastRules.shareUrl(catNum)) { return podcasts }
         var c = URLComponents(string: "https://www.freebuddhistaudio.com/audio/details")!
         c.queryItems = [URLQueryItem(name: "num", value: catNum)]
         return c.url!

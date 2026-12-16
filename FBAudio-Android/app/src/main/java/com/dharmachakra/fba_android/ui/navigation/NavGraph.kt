@@ -112,6 +112,8 @@ fun NavGraph(
                 onItemClick = onItemClick,
                 onBack = { navController.popBackStack() },
                 onOpenUrl = openUrl,
+                onTranscriptClick = { id, query -> navController.navigate(Routes.text(id, query)) },
+                onSignIn = { navController.navigate(Routes.LOGIN) },
                 playerViewModel = playerViewModel,
             )
         }
@@ -170,6 +172,7 @@ fun NavGraph(
                 onContinueSeeAll = { navController.navigate(Routes.CONTINUE_LISTENING) },
                 onHistoryClick = { navController.navigate(Routes.HISTORY) },
                 onHelpClick = { navController.navigate(Routes.HELP) },
+                onPodcastClick = { navController.navigate(Routes.podcast(it)) },
                 onExploreClick = {
                     navController.navigate(Routes.EXPLORE) {
                         popUpTo(Routes.HOME) { saveState = true }
@@ -223,6 +226,18 @@ fun NavGraph(
                 onLanguagesSettings = { navController.navigate(Routes.SETTINGS) },
                 onDigitalLegacyClick = { navController.navigate(Routes.DIGITAL_LEGACY) },
                 onDonateClick = onDonate,
+                onPodcastClick = { navController.navigate(Routes.podcast(it)) },
+                onPlayEpisode = { playerViewModel.playTalk(it) },
+            )
+        }
+        composable(
+            route = Routes.PODCAST,
+            arguments = listOf(navArgument("slug") { type = NavType.StringType }),
+        ) {
+            com.dharmachakra.fba_android.ui.podcast.PodcastScreen(
+                onBack = { navController.popBackStack() },
+                onOpenUrl = openUrl,
+                playerViewModel = playerViewModel,
             )
         }
         composable(Routes.COLLECTIONS) {
@@ -316,10 +331,15 @@ fun NavGraph(
             arguments = listOf(
                 navArgument("transcriptUrl") { type = NavType.StringType },
                 navArgument("catNum") { type = NavType.StringType; defaultValue = "" },
+                navArgument("textId") { type = NavType.StringType; defaultValue = "" },
+                navArgument("q") { type = NavType.StringType; defaultValue = "" },
             )
         ) {
             TranscriptScreen(
                 onBack = { navController.popBackStack() },
+                onSpeakerClick = { navController.navigate(Routes.browseForSpeaker(it)) },
+                onOpenUrl = openUrl,
+                playerViewModel = playerViewModel,
             )
         }
         // Sangharakshita by year — reuses BrowseScreen with pre-selected category

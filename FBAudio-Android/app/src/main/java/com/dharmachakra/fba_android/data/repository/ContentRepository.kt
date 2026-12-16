@@ -1,11 +1,14 @@
 package com.dharmachakra.fba_android.data.repository
 
+import com.dharmachakra.fba_android.domain.model.Podcast
+import com.dharmachakra.fba_android.domain.model.PodcastEpisode
 import com.dharmachakra.fba_android.data.local.AppSettings
 import com.dharmachakra.fba_android.data.local.ContentCache
 import com.dharmachakra.fba_android.data.remote.BrowsePaths
 import com.dharmachakra.fba_android.data.remote.SiteMenuParser
 import com.dharmachakra.fba_android.domain.FuzzyMatch
 import com.dharmachakra.fba_android.domain.LanguageFilter
+import com.dharmachakra.fba_android.domain.TalkLanguages
 import com.dharmachakra.fba_android.domain.model.ContentSource
 import com.dharmachakra.fba_android.domain.model.DigitalLegacy
 import com.dharmachakra.fba_android.domain.model.ListPage
@@ -74,14 +77,22 @@ class ContentRepository @Inject constructor(
         LanguageFilter.filterMenu(SiteMenuParser.collectionTiles(getMenu()), settings.englishOnly.value)
 
     /** Load one page of a source. Page 1 of each source is cached for offline use. */
-    suspend fun getPage(source: ContentSource, page: Int, previous: ListPage? = null): ListPage {
-        val key = "page:${source.encode()}:$page"
-        if (page == 1) synchronized(pageMemo) { pageMemo[key] }?.let { return applyLanguage(it) }
+    suspend fun getPage(
+        source: ContentSource, page: Int, previous: ListPage? = null,
+        sort: com.dharmachakra.fba_android.domain.model.ListSort? = null,
+    ): ListPage {
+        // The site lists FBA filters by language take the Talk languages setting; the rest are
+        // only thinned here, by FBA's own markers, while English alone is ticked.
+        val serverFiltered = TalkLanguages.appliesTo(listType(source))
+        val languages = if (serverFiltered) talkLanguagesParam() else null
+        val key = "page:${source.encode()}:$page" + (sort?.let { ":${it.api}" } ?: "") +
+            (languages?.let { ":l=${it.joinToString(",")}" } ?: "")
+        if (page == 1) synchronized(pageMemo) { pageMemo[key] }?.let { return if (serverFiltered) it else applyLanguage(it) }
 
         // Catalogue lists, collections, browse listings and series now come from
         // /api/v2 (V2Catalogue), mapped back onto ListPage. `previous` (the v1
         // browse paging cursor) is no longer needed — v2 pages by page number.
-        val fetch: suspend () -> ListPage = { v2.getPage(source, page) }
+        val fetch: suspend () -> ListPage = { v2.getPage(source, page, sort, languages) }
 
         val result = if (page == 1) {
             val cached = cache.get(key, ListPage::class.java)
@@ -97,7 +108,21 @@ class ContentRepository @Inject constructor(
             if (pageMemo.size >= 40) pageMemo.remove(pageMemo.keys.first())
             pageMemo[key] = result
         }
-        return applyLanguage(result)
+        return if (serverFiltered) result else applyLanguage(result)
+    }
+
+    /** "latest", "popular", ... for a site list (also when reached as `/browse?cat=`); "" otherwise. */
+    private fun listType(source: ContentSource): String = when (source) {
+        is ContentSource.ApiCollection -> source.type
+        is ContentSource.Browse -> Regex("[?&]cat=([^&]+)").find(source.path)?.groupValues?.get(1) ?: ""
+        else -> ""
+    }
+
+    /** The Talk languages setting as the API's `languages` value; null = every language. */
+    suspend fun talkLanguagesParam(): List<String>? {
+        val selected = settings.talkLanguages.value
+        if (selected.isEmpty()) return null
+        return TalkLanguages.param(selected, getLanguages().map { it.code }.toSet())
     }
 
     private suspend fun applyLanguage(page: ListPage): ListPage {
@@ -118,6 +143,59 @@ class ContentRepository @Inject constructor(
         return LanguageFilter.filterItems(
             items, true, LanguageFilter.nonEnglishSpeakers(menu), LanguageFilter.nonEnglishCentres(menu),
         )
+    }
+
+    private class ResultList(val items: List<SearchResult> = emptyList())
+
+    /** A speaker's series, most recent first, cached like the other lists. Empty on failure. */
+    suspend fun getSpeakerSeries(slug: String): List<SearchResult> {
+        if (slug.isBlank()) return emptyList()
+        val key = "speaker_series:$slug"
+        val cached = cache.get(key, ResultList::class.java)
+        if (cached != null && cached.second) return cached.first.items
+        return try {
+            v2.getSpeakerSeries(slug).also { cache.put(key, ResultList(it)) }
+        } catch (_: Exception) {
+            cached?.first?.items ?: emptyList()
+        }
+    }
+
+    private class PodcastList(val items: List<Podcast> = emptyList())
+    private class EpisodeList(val items: List<PodcastEpisode> = emptyList())
+
+    /** FBA's podcasts, cached. Empty on failure. */
+    suspend fun getPodcasts(): List<Podcast> {
+        val cached = cache.get("podcasts", PodcastList::class.java)
+        if (cached != null && cached.second) return cached.first.items
+        return try {
+            v2.getPodcasts().also { cache.put("podcasts", PodcastList(it)) }
+        } catch (_: Exception) {
+            cached?.first?.items ?: emptyList()
+        }
+    }
+
+    /** A podcast's episodes, newest first. The first page is cached for an hour or so with the other lists. */
+    suspend fun getEpisodes(slug: String, page: Int = 1): List<PodcastEpisode> {
+        if (page > 1) return v2.getEpisodes(slug, page)
+        val key = "podcast:$slug"
+        val cached = cache.get(key, EpisodeList::class.java)
+        if (cached != null && cached.second) return cached.first.items
+        return try {
+            v2.getEpisodes(slug, 1).also { cache.put(key, EpisodeList(it)) }
+        } catch (e: Exception) {
+            cached?.first?.items ?: throw e
+        }
+    }
+
+    /** Every curated collection, A to Z (the app's Themes), cached. Empty on failure. */
+    suspend fun getCollections(): List<SearchResult> {
+        val cached = cache.get("collections", ResultList::class.java)
+        if (cached != null && cached.second) return cached.first.items
+        return try {
+            v2.getCollections().also { cache.put("collections", ResultList(it)) }
+        } catch (_: Exception) {
+            cached?.first?.items ?: emptyList()
+        }
     }
 
     private class ImageMap(val images: Map<String, String> = emptyMap())

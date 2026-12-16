@@ -1,5 +1,7 @@
 package com.dharmachakra.fba_android.data.repository
 
+import com.dharmachakra.fba_android.domain.model.Track
+import com.dharmachakra.fba_android.domain.PodcastRules
 import com.dharmachakra.fba_android.data.local.TalkDao
 import com.dharmachakra.fba_android.data.local.TalkEntity
 import com.dharmachakra.fba_android.data.remote.BrowsePage
@@ -61,6 +63,7 @@ class TalkRepository @Inject constructor(
      * fails, a cached copy (however old) is returned so downloads still open offline.
      */
     suspend fun fetchTalkDetail(catNum: String, forceRefresh: Boolean = false): Talk? {
+        if (PodcastRules.isEpisode(catNum)) return fetchEpisode(catNum)
         val cached = talkDao.getTalk(catNum)
         // Entries cached before the app read talks from /api/v2 are refetched once.
         if (!forceRefresh && cached != null && cached.cachedAt >= TALK_CACHE_EPOCH) return cached.toDomain()
@@ -92,12 +95,39 @@ class TalkRepository @Inject constructor(
     }
 
     /** General audio search via FBA API. */
-    suspend fun searchAudio(query: String, language: String? = null): List<SearchResult> {
-        return v2.searchTalks(query, language)
+    suspend fun searchAudio(query: String, languages: List<String>? = null): List<SearchResult> {
+        return v2.searchTalks(query, languages)
     }
 
     /** Talks related to [catNum], for the talk page's Related talks tab and Up next. */
-    suspend fun getRelatedTalks(catNum: String): List<SearchResult> = v2.getRelatedTalks(catNum)
+    suspend fun getRelatedTalks(catNum: String): List<SearchResult> =
+        if (PodcastRules.isEpisode(catNum)) emptyList() else v2.getRelatedTalks(catNum)
+
+    /**
+     * A podcast episode as something the player can play: one track, the episode's own artwork.
+     * Kept like a talk, so an episode in Recently listened still opens without a connection.
+     */
+    private suspend fun fetchEpisode(catNum: String): Talk? {
+        val cached = talkDao.getTalk(catNum)
+        if (cached != null) return cached.toDomain()
+        val e = v2.getEpisode(PodcastRules.episodeId(catNum)) ?: return null
+        val talk = Talk(
+            catNum = catNum,
+            title = e.title,
+            speaker = e.speaker,
+            year = e.publishedAt.take(4).toIntOrNull() ?: 0,
+            genre = "",
+            durationSeconds = e.durationSeconds,
+            imageUrl = e.imageUrl,
+            audioUrl = e.audioUrl,
+            description = e.description,
+            tracks = listOf(Track(title = e.title, durationSeconds = e.durationSeconds, audioUrl = e.audioUrl)),
+        )
+        talkDao.insertTalk(TalkEntity.fromDomain(talk))
+        return talk
+    }
+
+    suspend fun searchPodcasts(query: String) = v2.searchPodcasts(query)
 
     /** Series search via FBA API. */
     suspend fun searchSeries(query: String): List<SearchResult> {
@@ -152,4 +182,9 @@ class TalkRepository @Inject constructor(
             ?: throw IllegalArgumentException("Transcript not available")
         return v2.getTranscriptText(cat)
     }
+
+    /** A transcript for the reader (see [com.dharmachakra.fba_android.data.remote.api.V2Catalogue.getTranscriptDoc]). */
+    suspend fun getTranscriptDoc(textId: String, catNum: String, query: String?) = v2.getTranscriptDoc(textId, catNum, query)
+
+    suspend fun searchTexts(query: String) = v2.searchTexts(query)
 }

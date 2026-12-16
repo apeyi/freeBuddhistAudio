@@ -1,5 +1,8 @@
 package com.dharmachakra.fba_android.ui.explore
 
+import com.dharmachakra.fba_android.domain.PodcastRules
+import com.dharmachakra.fba_android.domain.model.Podcast
+import com.dharmachakra.fba_android.domain.model.PodcastEpisode
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dharmachakra.fba_android.data.local.RecentlyListenedDao
@@ -19,6 +22,8 @@ import javax.inject.Inject
 /** A curated collection (Start here, Themes) with where it opens. */
 data class ExploreCollection(val title: String, val source: ContentSource)
 
+data class PodcastRow(val podcast: Podcast, val episodes: List<PodcastEpisode>)
+
 data class ExploreUiState(
     val continueListening: List<RecentlyListenedEntity> = emptyList(),
     /** Nothing played yet: "Start here" replaces Continue listening. */
@@ -35,6 +40,10 @@ data class ExploreUiState(
     val archiveTalks: List<SearchResult> = emptyList(),
     val archiveCount: Int = 0,
     val places: List<SearchResult> = emptyList(),
+    /** The FBA Podcast and Dharmabytes, each with its latest episodes. */
+    val podcasts: List<PodcastRow> = emptyList(),
+    /** Slugs of the podcasts followed in this app: their rows come first. */
+    val followedPodcasts: Set<String> = emptySet(),
     /** A random start into the rainbow, so Explore's panels vary between visits. */
     val rainbowStart: Int = (0..9).random(),
 )
@@ -47,6 +56,7 @@ data class ExploreUiState(
 class ExploreViewModel @Inject constructor(
     private val content: ContentRepository,
     private val recentlyListened: RecentlyListenedDao,
+    private val settings: com.dharmachakra.fba_android.data.local.AppSettings,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ExploreUiState())
     val uiState: StateFlow<ExploreUiState> = _uiState
@@ -60,10 +70,17 @@ class ExploreViewModel @Inject constructor(
                 update { it.copy(continueListening = unfinished.take(6), isNewListener = rows.isEmpty()) }
             }
         }
+        viewModelScope.launch { settings.followedPodcasts.collect { f -> update { it.copy(followedPodcasts = f) } } }
+        launchRow {
+            val rows = content.getPodcasts().map { p ->
+                PodcastRow(p, runCatching { content.getEpisodes(p.slug) }.getOrDefault(emptyList()).take(PodcastRules.EXPLORE_EPISODES))
+            }
+            update { it.copy(podcasts = rows) }
+        }
         launchRow { val v = page(ContentSource.ApiCollection("latest")).filter { it.isTalk() }.take(10); update { it.copy(newOnFba = v) } }
         launchRow { val v = page(ContentSource.ApiCollection("popular")).filter { it.isTalk() }.take(10); update { it.copy(popular = v) } }
         launchRow { val v = page(ContentSource.ApiCollection("series_latest")).take(10); update { it.copy(latestSeries = v) } }
-        launchRow { val v = page(ContentSource.seriesByCatNum("X16")).take(6); update { it.copy(remastered = v) } }
+        launchRow { val v = page(ContentSource.ApiCollection("remastered")).filter { it.isTalk() }.take(6); update { it.copy(remastered = v) } }
         launchRow {
             val sections = content.getHomeSections()
             update { it.copy(speakers = sections["speakers"].orEmpty().take(10), places = sections["places"].orEmpty().take(10)) }

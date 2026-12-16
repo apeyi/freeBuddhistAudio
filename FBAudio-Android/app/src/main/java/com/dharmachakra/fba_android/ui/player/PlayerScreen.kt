@@ -347,7 +347,7 @@ fun PlayerScreen(
 
 private enum class PlayerSheet { MORE, SPEED, SLEEP, TRACKS, REPORT }
 
-private fun talkUrl(catNum: String) = "https://www.freebuddhistaudio.com/audio/details?num=${Uri.encode(catNum)}"
+private fun talkUrl(catNum: String) = com.dharmachakra.fba_android.domain.PodcastRules.shareUrl(catNum)
 
 /** The gradient for this talk: gold on remasters, else from the artwork, else the hourly colour. */
 @Composable

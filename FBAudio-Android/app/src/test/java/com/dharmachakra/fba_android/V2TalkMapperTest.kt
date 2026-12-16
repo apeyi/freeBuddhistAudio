@@ -105,6 +105,42 @@ class V2TalkMapperTest {
         assertEquals(serverMs, HistoryRepository.merge(local.copy(listenedAt = 1), item).listenedAt)
     }
 
+    /** The account's talks in progress carry how long is left, which places them without fetching the talk. */
+    @Test
+    fun continueListeningItemsTakeTheAccountsPosition() {
+        fun item(duration: String, remaining: String) = Serializer.kotlinxSerializationJson.decodeFromString(
+            com.dharmachakra.fba_android.api.models.ContinueItem.serializer(), """
+            {"talk":{"kind":"talk","id":"01","title":"T","subtitle":"S","image":"https://x/i.jpg","year":null,"language":"en","speaker":"S",
+                     "place":null,"placeName":null,"omOnly":false,"talkCount":null,"hasRemaster":false,"durationSeconds":$duration,"webUrl":"https://x"},
+             "checkpoint":{"catNum":"01","trackId":"a1","timeSeconds":30,"updatedAt":"2026-11-20T10:10:00Z","finishedAt":null},
+             "remainingSeconds":$remaining}
+        """.trimIndent())
+        val known = item("600", "450")
+        val updatedMs = known.checkpoint.updatedAt.toInstant().toEpochMilli()
+
+        val fresh = HistoryRepository.mergeContinue(null, known)
+        assertEquals("01", fresh.catNum)
+        assertEquals("S", fresh.speaker)
+        assertEquals(updatedMs, fresh.listenedAt)
+        assertEquals(600, fresh.totalDurationSeconds)
+        assertEquals(150_000L, fresh.positionMs)
+        assertTrue(HistoryRepository.hasPosition(known))
+
+        // The account's position wins over the phone's; the newer listen time is kept.
+        val local = RecentlyListenedEntity("01", "Local title", "S", "", positionMs = 5_000, totalDurationSeconds = 600, listenedAt = updatedMs + 1_000)
+        val merged = HistoryRepository.mergeContinue(local, known)
+        assertEquals(150_000L, merged.positionMs)
+        assertEquals(updatedMs + 1_000, merged.listenedAt)
+        assertEquals("Local title", merged.title)
+
+        // Length or time left unknown: the phone's position stays until the talk is looked up.
+        val unknown = item("null", "null")
+        assertFalse(HistoryRepository.hasPosition(unknown))
+        assertEquals(5_000L, HistoryRepository.mergeContinue(local, unknown).positionMs)
+        assertEquals(600, HistoryRepository.mergeContinue(local, unknown).totalDurationSeconds)
+        assertFalse(HistoryRepository.hasPosition(item("600", "null")))
+    }
+
     /** Finished on the account: it leaves Continue listening here too, unless replayed on this phone since. */
     @Test
     fun historyMergeAppliesFinishedFromTheAccount() {

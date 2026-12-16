@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// My FBA (v1.0 design, SPEC "My FBA"): the listener's photo top right (opens the Account
-/// sheet), the sign-in card when signed out, Continue listening, Library (Downloads, Listening
+/// sheet), the sign-in card when signed out, Continue listening, Podcasts you follow, Library (Downloads, Listening
 /// history), Recently listened, Help (Settings, Contact support) and Support FBA. A new
 /// listener sees a dashed empty Continue listening card that points to Explore.
 /// Mirrors Android `MyFbaScreen`.
@@ -15,8 +15,13 @@ struct MyFbaScreen: View {
     var onSettingsClick: () -> Void = {}
     var onHelpClick: () -> Void = {}
     var onExploreClick: () -> Void = {}
+    /// Open a podcast's page (its slug).
+    var onPodcastClick: (String) -> Void = { _ in }
 
     @EnvironmentObject private var player: AudioPlayer
+    @ObservedObject private var settings = AppSettings.shared
+    /// Podcasts followed in this app, each with its newest episode.
+    @State private var followedPodcasts: [PodcastRow] = []
     @ObservedObject private var auth = AuthRepository.shared
     @ObservedObject private var downloadManager = DownloadManager.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -61,6 +66,8 @@ struct MyFbaScreen: View {
                     }
                 }
 
+                podcastsSection
+
                 group("Library") {
                     MyFbaNavRow(title: "Downloads",
                                 value: MyFbaRules.downloadsSummary(count: completedDownloads.count,
@@ -98,6 +105,37 @@ struct MyFbaScreen: View {
         .onChange(of: auth.state.loggedIn) { _ in refresh() }
         .onChange(of: player.currentTalk?.catNum) { _ in refresh() }
         .sheet(isPresented: $showAccount) { accountSheet }
+        .task(id: settings.followedPodcasts) { await loadFollowedPodcasts() }
+    }
+
+    /// Podcasts followed in this app: the newest episode of each. Nothing when none is followed.
+    @ViewBuilder
+    private var podcastsSection: some View {
+        if !followedPodcasts.isEmpty {
+            section("Podcasts you follow", onSeeAll: nil) {
+                VStack(spacing: 0) {
+                    ForEach(Array(followedPodcasts.enumerated()), id: \.element.id) { i, row in
+                        if i > 0 { Divider().overlay(FbaColors.divider) }
+                        FollowedPodcastRow(row: row, onPodcastClick: onPodcastClick)
+                    }
+                }
+                .padding(.horizontal, FbaDimens.margin)
+            }
+        }
+    }
+
+    private func loadFollowedPodcasts() async {
+        let followed = settings.followedPodcasts
+        if followed.isEmpty {
+            followedPodcasts = []
+            return
+        }
+        let repo = ContentRepository.shared
+        var rows: [PodcastRow] = []
+        for podcast in await repo.getPodcasts() where followed.contains(podcast.slug) {
+            rows.append(await repo.getPodcastRow(podcast, count: 1))
+        }
+        followedPodcasts = rows
     }
 
     private func refresh() {

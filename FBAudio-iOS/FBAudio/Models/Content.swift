@@ -105,6 +105,24 @@ enum ContentSource: Hashable, Codable {
     }
 }
 
+/// How a list of talks is ordered (`sort=` on the API's talk lists).
+enum ListSort: String, CaseIterable, Codable {
+    case title, newest, oldest, speaker
+
+    /// The value the API takes.
+    var api: String { rawValue }
+
+    /// The chip's label.
+    var label: String {
+        switch self {
+        case .title: return "A to Z"
+        case .newest: return "Newest"
+        case .oldest: return "Oldest"
+        case .speaker: return "Speaker"
+        }
+    }
+}
+
 /// One page of a list plus what's needed to show its header and fetch the next page.
 struct ListPage: Codable {
     static let pageSize = 24
@@ -125,6 +143,13 @@ struct ListPage: Codable {
     var year: Int = 0
     var bannerUrl: String = ""
     var catNum: String = ""
+    /// Series pages: every speaker's name (one entry for most series) and the first speaker's slug.
+    var speakers: [String] = []
+    var speakerSlug: String = ""
+    /// Collection pages: sub-collections (top-level pages) and the parent (sub-collection pages).
+    var children: [SearchResult] = []
+    var parentSlug: String = ""
+    var parentTitle: String = ""
 
     var hasMore: Bool { !items.isEmpty && totalItems > 0 && page * ListPage.pageSize < totalItems }
 }

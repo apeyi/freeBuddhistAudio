@@ -1,5 +1,6 @@
 package com.dharmachakra.fba_android.ui.myfba
 
+import com.dharmachakra.fba_android.domain.PodcastRules
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -83,11 +84,13 @@ fun MyFbaScreen(
     onHelpClick: () -> Unit = {},
     onExploreClick: () -> Unit = {},
     onManageAccount: () -> Unit = {},
+    onPodcastClick: (String) -> Unit = {},
     playerViewModel: PlayerViewModel? = null,
     viewModel: MyFbaViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val auth by viewModel.authState.collectAsStateWithLifecycle()
+    val followedPodcasts by viewModel.followedPodcasts.collectAsStateWithLifecycle()
     val player = playerViewModel?.uiState?.collectAsStateWithLifecycle()?.value
     var showAccount by remember { mutableStateOf(false) }
 
@@ -133,6 +136,32 @@ fun MyFbaScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // ---- Podcasts followed in this app: the newest episode of each ----
+            if (followedPodcasts.isNotEmpty()) item {
+                val year = java.time.LocalDate.now().year
+                Section("Podcasts you follow", onSeeAll = null) {
+                    Column(Modifier.padding(horizontal = PageMargin)) {
+                        followedPodcasts.forEach { row ->
+                            val latest = row.episodes.firstOrNull()
+                            val id = latest?.let { PodcastRules.talkId(it.id) }
+                            CompactTalkRow(
+                                title = row.podcast.title,
+                                meta = latest?.let { e -> listOf(e.title, PodcastRules.dateLabel(e.publishedAt, year)).filter { it.isNotBlank() }.joinToString(" · ") }
+                                    ?: row.podcast.tagline,
+                                imageUrl = row.podcast.imageUrl,
+                                onClick = { onPodcastClick(row.podcast.slug) },
+                                onPlay = if (id != null && playerViewModel != null) ({
+                                    if (player?.currentTalk?.catNum == id) playerViewModel.togglePlayPause() else playerViewModel.playTalk(id)
+                                }) else null,
+                                isCurrent = id != null && player?.activeCatNum == id,
+                                isPlaying = player?.isPlaying == true,
+                            )
+                            HorizontalDivider(color = FbaColors.divider)
                         }
                     }
                 }

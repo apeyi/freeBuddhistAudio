@@ -111,7 +111,8 @@ fun HomeScreen(
     val openTile: (TileArt.HomeTile) -> Unit = { tile ->
         when (tile.title) {
             "Introducing Buddhism" -> onMenuClick(listOf("collections", "introducing buddhism"), tile.title)
-            "Meditation & mindfulness" -> onMenuClick(listOf("collections", "meditation & mindfulness"), tile.title)
+            // Its own page: sub-collections as tiles, then all of its talks.
+            "Meditation & mindfulness" -> onSourceClick(ContentSource.NamedCollection("meditation-mindfulness"), tile.title)
             "Latest talks & meditations" -> onSourceClick(ContentSource.ApiCollection("latest", tile.title), tile.title)
             "Themes" -> onMenuClick(listOf("themes"), tile.title)
             "Series" -> onSourceClick(ContentSource.ApiCollection("all_series", tile.title), tile.title)

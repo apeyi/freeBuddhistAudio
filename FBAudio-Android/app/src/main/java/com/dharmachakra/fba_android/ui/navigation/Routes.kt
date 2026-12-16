@@ -19,7 +19,9 @@ object Routes {
     const val PLAYER = "player"
     const val BROWSE_SPEAKER = "browse_speaker/{speakerName}"
     const val BROWSE_SERIES = "browse_series/{seriesName}"
-    const val TRANSCRIPT = "transcript/{transcriptUrl}?catNum={catNum}"
+    /** The transcript reader: a talk's transcript (url + catNum) or a text by id, with the search term. */
+    const val TRANSCRIPT = "transcript/{transcriptUrl}?catNum={catNum}&textId={textId}&q={q}"
+    const val PODCAST = "podcast/{slug}"
     const val SANGHARAKSHITA_BY_YEAR = "sangharakshita_by_year"
     const val SANGHARAKSHITA_SERIES = "sangharakshita_series"
     const val COLLECTIONS = "collections"
@@ -38,6 +40,10 @@ object Routes {
     fun browseForSeries(name: String) = "browse_series/${Uri.encode(name)}"
     fun transcript(url: String, catNum: String = "") =
         "transcript/${Uri.encode(url)}?catNum=${Uri.encode(catNum)}"
+    fun podcast(slug: String) = "podcast/${Uri.encode(slug)}"
+    /** A text from transcript search: its id and the term to highlight. */
+    fun text(id: String, query: String = "") =
+        "transcript/-?textId=${Uri.encode(id)}&q=${Uri.encode(query)}"
     fun list(source: ContentSource, title: String = "") =
         "list/${Uri.encode(source.encode())}?title=${Uri.encode(title)}"
     fun menu(path: List<String>, title: String = "") =

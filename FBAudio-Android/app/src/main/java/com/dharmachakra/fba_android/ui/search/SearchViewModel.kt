@@ -2,7 +2,9 @@ package com.dharmachakra.fba_android.ui.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dharmachakra.fba_android.data.auth.AuthRepository
 import com.dharmachakra.fba_android.data.repository.ContentRepository
+import com.dharmachakra.fba_android.domain.model.TranscriptHit
 import com.dharmachakra.fba_android.data.repository.TalkRepository
 import com.dharmachakra.fba_android.domain.model.SangharakshitaData
 import com.dharmachakra.fba_android.domain.model.SearchResult
@@ -49,6 +51,22 @@ data class SearchResults(
 /** The design's search categories (Audio = talks and series). */
 enum class SearchCategory(val label: String) { AUDIO("Audio"), SPEAKERS("Speakers"), TRANSCRIPTS("Transcripts"), PODCASTS("Podcasts") }
 
+/** Transcript search: what came back for [query] ("" = nothing searched yet). */
+data class TranscriptResults(
+    val query: String = "",
+    val items: List<TranscriptHit> = emptyList(),
+    val isLoading: Boolean = false,
+    val error: String? = null,
+)
+
+/** Podcast search: episodes of either podcast for [query] ("" = nothing searched yet). */
+data class PodcastResults(
+    val query: String = "",
+    val items: List<SearchResult> = emptyList(),
+    val isLoading: Boolean = false,
+    val error: String? = null,
+)
+
 data class SearchUiState(
     val category: SearchCategory = SearchCategory.AUDIO,
     /** null = All languages (pinned first in the language row). */
@@ -63,6 +81,10 @@ data class SearchUiState(
     val hasSearched: Boolean = false,
     val error: String? = null,
     val navigateToCatNum: String? = null,
+    val transcripts: TranscriptResults = TranscriptResults(),
+    val podcasts: PodcastResults = PodcastResults(),
+    val signedIn: Boolean = false,
+    val isOrderMember: Boolean = false,
 ) {
     /** Chips to show: All + categories with results; falls back to All when the chosen one vanished. */
     val chips: List<SearchFilter> get() = if (results.available.size > 1) listOf(SearchFilter.ALL) + results.available else emptyList()
@@ -73,6 +95,7 @@ data class SearchUiState(
 class SearchViewModel @Inject constructor(
     private val repository: TalkRepository,
     private val content: ContentRepository,
+    private val auth: AuthRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SearchUiState())
@@ -80,6 +103,7 @@ class SearchViewModel @Inject constructor(
 
     private var searchJob: Job? = null
     private val searchCache = mutableMapOf<String, SearchResults>()
+    private val textCache = mutableMapOf<String, List<TranscriptHit>>()
 
     init {
         viewModelScope.launch {
@@ -89,8 +113,71 @@ class SearchViewModel @Inject constructor(
         }
     }
 
+    init {
+        // Who is signed in decides whether seminar transcripts are searched, so the card and the
+        // results follow the account.
+        viewModelScope.launch {
+            auth.state.collect { a ->
+                val before = _uiState.value
+                _uiState.value = before.copy(signedIn = a.loggedIn, isOrderMember = a.isOrderMember)
+                if (before.signedIn != a.loggedIn || before.isOrderMember != a.isOrderMember) {
+                    textCache.clear()
+                    if (before.category == SearchCategory.TRANSCRIPTS && before.transcripts.query.isNotEmpty()) {
+                        searchJob?.cancel()
+                        searchJob = launch { performTextSearch(before.transcripts.query) }
+                    }
+                }
+            }
+        }
+    }
+
     fun setCategory(category: SearchCategory) {
         _uiState.value = _uiState.value.copy(category = category, expanded = null)
+        val q = _uiState.value.query.trim()
+        if (q.length < 3) return
+        // Each kind of search runs when its chip is first chosen for this term.
+        val stale = when (category) {
+            SearchCategory.TRANSCRIPTS -> !_uiState.value.transcripts.query.equals(q, ignoreCase = true)
+            SearchCategory.PODCASTS -> !_uiState.value.podcasts.query.equals(q, ignoreCase = true)
+            else -> !_uiState.value.hasSearched
+        }
+        if (stale) search()
+    }
+
+    private val podcastCache = mutableMapOf<String, List<SearchResult>>()
+
+    private suspend fun performPodcastSearch(query: String) {
+        val cached = podcastCache[query.lowercase()]
+        if (cached != null) {
+            _uiState.value = _uiState.value.copy(podcasts = PodcastResults(query, cached))
+            return
+        }
+        _uiState.value = _uiState.value.copy(podcasts = _uiState.value.podcasts.copy(isLoading = true, error = null))
+        try {
+            val hits = repository.searchPodcasts(query)
+            podcastCache[query.lowercase()] = hits
+            _uiState.value = _uiState.value.copy(podcasts = PodcastResults(query, hits))
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) {
+            _uiState.value = _uiState.value.copy(podcasts = PodcastResults(query, error = friendlyError(e)))
+        }
+    }
+
+    private suspend fun performTextSearch(query: String) {
+        val cached = textCache[query.lowercase()]
+        if (cached != null) {
+            _uiState.value = _uiState.value.copy(transcripts = TranscriptResults(query, cached))
+            return
+        }
+        _uiState.value = _uiState.value.copy(transcripts = _uiState.value.transcripts.copy(isLoading = true, error = null))
+        try {
+            val hits = repository.searchTexts(query)
+            textCache[query.lowercase()] = hits
+            _uiState.value = _uiState.value.copy(transcripts = TranscriptResults(query, hits))
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) {
+            _uiState.value = _uiState.value.copy(transcripts = TranscriptResults(query, error = friendlyError(e)))
+        }
     }
 
     fun setExpanded(section: SearchFilter?) {
@@ -119,7 +206,9 @@ class SearchViewModel @Inject constructor(
     }
 
     fun onQueryChanged(query: String) {
-        _uiState.value = _uiState.value.copy(query = query)
+        // A new term: the other chips' results are for the old one, so they search again when chosen.
+        val changed = !query.trim().equals(_uiState.value.query.trim(), ignoreCase = true)
+        _uiState.value = _uiState.value.copy(query = query, hasSearched = if (changed) false else _uiState.value.hasSearched)
         searchJob?.cancel()
         if (query.trim().length >= 3) {
             searchJob = viewModelScope.launch {
@@ -152,6 +241,14 @@ class SearchViewModel @Inject constructor(
     }
 
     private suspend fun performSearch(query: String) {
+        if (_uiState.value.category == SearchCategory.TRANSCRIPTS) {
+            performTextSearch(query)
+            return
+        }
+        if (_uiState.value.category == SearchCategory.PODCASTS) {
+            performPodcastSearch(query)
+            return
+        }
         // Pasted URL → open the talk or series directly
         val urlMatch = extractCatNumFromUrl(query)
         if (urlMatch != null) {
@@ -192,7 +289,8 @@ class SearchViewModel @Inject constructor(
                     else allTalks.filter { r -> words.all { w -> r.title.contains(w, ignoreCase = true) } }
                     talks to emptyList()
                 } else {
-                    val audio = repository.searchAudio(query, language)
+                    // A language chosen in the row searches that language; otherwise the Talk languages setting applies.
+                    val audio = repository.searchAudio(query, language?.let { listOf(it) } ?: content.talkLanguagesParam())
                     val series = try { repository.searchSeries(query) } catch (_: Exception) { emptyList() }
                     val seen = mutableSetOf<String>()
                     val unique = (series + audio).filter { seen.add("${if (it.isSeries) "s" else "a"}:${it.catNum}") }

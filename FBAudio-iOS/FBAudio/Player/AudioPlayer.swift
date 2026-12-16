@@ -34,6 +34,10 @@ class AudioPlayer: ObservableObject {
     private var sleepEndsAt: Date?
     private var sleepTimer: Timer?
     @Published var showDeleteDownloadPrompt = false
+    /// The finished talk the prompt is about: by the time it is answered the next talk may be playing.
+    private var deletePromptCatNum: String?
+    /// The Up next offer and countdown after a talk finishes (SPEC "Up next (talk finished)").
+    let upNext = UpNextController()
     @Published var playbackError: String?
     @Published var isReconnecting = false
     @Published var isBuffering = false
@@ -71,6 +75,7 @@ class AudioPlayer: ObservableObject {
         setupInterruptionHandling()
         setupRemoteCommands()
         restoreLastPlayback()
+        upNext.player = self
     }
 
     private func setupAudioSession() {
@@ -85,6 +90,8 @@ class AudioPlayer: ObservableObject {
 
     /// Activate the session right before playback starts.
     private func activateSession() {
+        // One voice at a time: a talk starting to play pauses Read aloud.
+        ReadAloud.shared.pause()
         try? AVAudioSession.sharedInstance().setActive(true)
     }
 
@@ -103,9 +110,13 @@ class AudioPlayer: ObservableObject {
                 switch type {
                 case .began:
                     self.pause()
+                    ReadAloud.shared.interruptionBegan()
                 case .ended:
                     let optionsValue = info[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
-                    if AVAudioSession.InterruptionOptions(rawValue: optionsValue).contains(.shouldResume) {
+                    let shouldResume = AVAudioSession.InterruptionOptions(rawValue: optionsValue).contains(.shouldResume)
+                    // Whichever was sounding carries on: Read aloud if it was reading, else the talk.
+                    let wasReading = ReadAloud.shared.interruptionEnded(shouldResume: shouldResume)
+                    if shouldResume && !wasReading {
                         self.play()
                     }
                 @unknown default:
@@ -124,6 +135,7 @@ class AudioPlayer: ObservableObject {
                   reason == .oldDeviceUnavailable else { return }
             Task { @MainActor in
                 self?.pause() // headphones unplugged — don't blast the speaker
+                ReadAloud.shared.pause()
             }
         }
     }
@@ -144,6 +156,8 @@ class AudioPlayer: ObservableObject {
         let savedTrackIndex = fromTrackIndex ?? localTrackIndex
         let trackIndex = savedTrackIndex < talk.tracks.count ? savedTrackIndex : 0
 
+        // Anything playing again (the next talk, or a replay) closes the Up next offer.
+        upNext.dismiss()
         currentTalk = talk
         currentTrackIndex = trackIndex
         isVisible = true
@@ -189,6 +203,7 @@ class AudioPlayer: ObservableObject {
 
     func playTrackByIndex(_ index: Int) {
         guard let talk = currentTalk, index < talk.tracks.count else { return }
+        upNext.dismiss()
         currentTrackIndex = index
 
         let metaDuration = talk.tracks[safe: index]?.durationSeconds ?? talk.durationSeconds
@@ -370,6 +385,8 @@ class AudioPlayer: ObservableObject {
             }
             playTrackByIndex(nextIndex)
         } else {
+            // Read before the sleep timer forgets it: "End of this talk" means stop here.
+            let sleeping = sleepOption == .endOfTalk
             if sleepOption == .endOfTrack || sleepOption == .endOfTalk { setSleepTimer(.off) }
             isPlaying = false
             Task { await UsageTracker.shared.finished(catNum: talk.catNum) }
@@ -384,8 +401,10 @@ class AudioPlayer: ObservableObject {
             // Played to the end: the account marks it finished on every device.
             Task { await HistoryRepository.shared.markFinished(talk.catNum) }
             if downloadManager.isDownloaded(talk.catNum) {
+                deletePromptCatNum = talk.catNum
                 showDeleteDownloadPrompt = true
             }
+            upNext.talkEnded(talk, sleeping: sleeping)
         }
     }
 
@@ -449,12 +468,14 @@ class AudioPlayer: ObservableObject {
     }
 
     func dismissDeletePrompt() {
+        deletePromptCatNum = nil
         showDeleteDownloadPrompt = false
     }
 
     func confirmDeleteAfterPlayback() {
-        guard let talk = currentTalk else { return }
-        downloadManager.deleteDownload(catNum: talk.catNum)
+        guard let catNum = deletePromptCatNum ?? currentTalk?.catNum else { return }
+        downloadManager.deleteDownload(catNum: catNum)
+        deletePromptCatNum = nil
         showDeleteDownloadPrompt = false
     }
 
@@ -469,6 +490,7 @@ class AudioPlayer: ObservableObject {
             if let talk = currentTalk { playTalk(talk) }
             return
         }
+        upNext.dismiss()
         activateSession()
         player.play()
         player.rate = playbackSpeed

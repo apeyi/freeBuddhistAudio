@@ -3,6 +3,8 @@ package com.dharmachakra.fba_android.ui
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -126,6 +128,24 @@ fun FBAApp(
             )
         }
 
+        // Up next: offered when a talk finishes, wherever it was played from.
+        val upNext by playerViewModel.upNext.collectAsStateWithLifecycle()
+        upNext?.let { offer ->
+            com.dharmachakra.fba_android.ui.player.UpNextSheet(
+                state = offer,
+                onPlayNow = { playerViewModel.playUpNext() },
+                onNotNow = { playerViewModel.dismissUpNext() },
+                onTalkClick = { catNum ->
+                    playerViewModel.dismissUpNext()
+                    navController.navigate(Routes.detail(catNum))
+                },
+                onSupport = {
+                    playerViewModel.upNextSupportTapped()
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(DONATE_URL)))
+                },
+            )
+        }
+
         Scaffold(
             // The full-screen player draws its colour under the status bar itself.
             contentWindowInsets = if (currentRoute == Routes.PLAYER) androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
@@ -133,17 +153,27 @@ fun FBAApp(
             bottomBar = {
                 if (!hideBottomBar) {
                     Column {
+                        val reading by appViewModel.readAloud.state.collectAsStateWithLifecycle()
+                        com.dharmachakra.fba_android.ui.transcript.ReadAloudBar(
+                            state = reading,
+                            onOpen = { reading?.route?.let { navController.navigate(it) { launchSingleTop = true } } },
+                            onToggle = { appViewModel.readAloud.toggle() },
+                            onStop = { appViewModel.readAloud.stop() },
+                        )
                         MiniPlayer(
                             viewModel = playerViewModel,
                             onExpand = {
                                 navController.navigate(Routes.PLAYER) { launchSingleTop = true }
                             },
                         )
-                        FbaNavigationBar(
+                        // The reader is a full page of text: no tab bar under it (as in the design).
+                        if (currentRoute != Routes.TRANSCRIPT) FbaNavigationBar(
                             currentTab = currentTab,
                             navController = navController,
                             onDonate = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(DONATE_URL))) },
                         )
+                        // Without the tab bar, the bars above still keep clear of the system's gesture area.
+                        else Spacer(Modifier.navigationBarsPadding())
                     }
                 }
             }

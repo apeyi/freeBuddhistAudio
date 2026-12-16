@@ -40,6 +40,35 @@ final class HistoryRepository {
         return out
     }
 
+    /// A talk in progress on the account (`/me/continue-listening`) merged with what this
+    /// iPhone knows. The account's position wins, as everywhere when signed in; it is worked
+    /// out from the talk's length and the time the account says is left. With either
+    /// unknown, the iPhone's own position is kept (the caller then looks the talk up). Pure.
+    nonisolated static func mergeContinue(existing: PersistenceManager.RecentlyListened?,
+                                          item: V2ContinueItem) -> PersistenceManager.RecentlyListened {
+        let updatedAt = item.checkpoint.updatedAt
+        var out = existing ?? PersistenceManager.RecentlyListened(
+            catNum: item.talk.id, title: item.talk.title,
+            speaker: item.talk.subtitle ?? item.talk.speaker ?? "",
+            imageUrl: item.talk.image ?? "",
+            positionMs: 0, trackIndex: 0, totalDurationSeconds: 0,
+            timestamp: updatedAt
+        )
+        let length = item.talk.durationSeconds ?? 0
+        let total = length > 0 ? length : out.totalDurationSeconds
+        if updatedAt > out.timestamp { out.timestamp = updatedAt }
+        out.totalDurationSeconds = total
+        if length > 0, let remaining = item.remainingSeconds {
+            out.positionMs = Int64(min(max(total - remaining, 0), total)) * 1000
+        }
+        return out
+    }
+
+    /// Whether `mergeContinue` could place the talk without looking it up.
+    nonisolated static func hasPosition(_ item: V2ContinueItem) -> Bool {
+        (item.talk.durationSeconds ?? 0) > 0 && item.remainingSeconds != nil
+    }
+
     /// Merge the account's history into Recently listened: talks not yet known
     /// locally are added, timestamps take the newer of the two, and positions
     /// come from the account's checkpoints (which always win when signed in).
@@ -65,7 +94,45 @@ final class HistoryRepository {
                 local[i].totalDurationSeconds = p.2
             }
         }
+        local = await mergeContinueListening(into: local)
         persistence.replaceRecentlyListened(local.sorted { $0.timestamp > $1.timestamp })
+    }
+
+    /// The account's own list of talks in progress, which also covers talks started on another
+    /// device longer ago than the recent history reaches. Each one joins Recently listened with
+    /// the account's position, so Continue listening shows the same talks everywhere.
+    /// Returns `local` unchanged when the list cannot be fetched.
+    private func mergeContinueListening(into local: [PersistenceManager.RecentlyListened]) async -> [PersistenceManager.RecentlyListened] {
+        guard let items = try? await MeAPI.getContinueListening(page: 1, pageSize: 24).items else { return local }
+        var out = local
+        var seen = Set<String>()
+        for item in items {
+            let catNum = item.talk.id
+            guard seen.insert(catNum).inserted else { continue }
+            let index = out.firstIndex { $0.catNum == catNum }
+            var merged = Self.mergeContinue(existing: index.map { out[$0] }, item: item)
+            // Length or time left unknown: place it from the talk's own checkpoint, as for the history.
+            if !Self.hasPosition(item) { merged = await Self.applyCheckpoint(merged) }
+            if let index { out[index] = merged } else { out.append(merged) }
+        }
+        return out
+    }
+
+    /// Fill position and length from the account's checkpoint on the talk; unchanged if unavailable.
+    private static func applyCheckpoint(_ entry: PersistenceManager.RecentlyListened) async -> PersistenceManager.RecentlyListened {
+        guard let talk = await TalkRepository.shared.getTalkDetail(entry.catNum, forceRefresh: true) else { return entry }
+        var out = entry
+        let total = PlaybackMath.totalDurationSeconds(talkDurationSeconds: talk.durationSeconds, tracks: talk.tracks, playerDurationMs: 0)
+        guard let cp = talk.checkpoint else {
+            if out.totalDurationSeconds == 0 { out.totalDurationSeconds = total }
+            return out
+        }
+        let trackIndex = max(talk.tracks.firstIndex { $0.trackId == cp.trackId } ?? 0, 0)
+        out.positionMs = PlaybackMath.cumulativePositionMs(tracks: talk.tracks, trackIndex: trackIndex,
+                                                           positionInTrackMs: Int64(cp.timeSeconds) * 1000)
+        out.trackIndex = trackIndex
+        out.totalDurationSeconds = total
+        return out
     }
 
     /// (catNum, cumulative position ms, track index, total seconds) from the talk's checkpoint.
@@ -80,13 +147,14 @@ final class HistoryRepository {
 
     /// Record a play on the account, so the website's history shows app listens.
     func recordStreamStart(_ catNum: String) async {
-        guard auth.isLoggedIn else { return }
+        // Podcast episodes are not FBA talks: nothing about them goes to the account.
+        guard auth.isLoggedIn, !PodcastRules.isEpisode(catNum) else { return }
         try? await MeAPI.recordListen(v2ListenRequest: V2ListenRequest(catNum: catNum, action: .streamstart, listenedAt: Date()))
     }
 
     /// Save the resume position on the account. `finished` marks the talk as played to the end.
     func postCheckpoint(catNum: String, trackId: String, positionSeconds: Int, finished: Bool = false) async {
-        guard auth.isLoggedIn, !trackId.isEmpty else { return }
+        guard auth.isLoggedIn, !trackId.isEmpty, !PodcastRules.isEpisode(catNum) else { return }
         _ = try? await MeAPI.saveCheckpoint(catNum: catNum, v2CheckpointUpdate: V2CheckpointUpdate(
             trackId: trackId, timeSeconds: positionSeconds, finished: finished, clientUpdatedAt: Date()))
     }
@@ -95,7 +163,7 @@ final class HistoryRepository {
     /// end), so it leaves Continue listening on every device. The position sent is the end
     /// of the last chapter, because a checkpoint needs a real chapter id.
     func markFinished(_ catNum: String) async {
-        guard auth.isLoggedIn,
+        guard auth.isLoggedIn, !PodcastRules.isEpisode(catNum),
               let last = await TalkRepository.shared.getTalkDetail(catNum)?.tracks.last(where: { !$0.trackId.isEmpty }) else { return }
         await postCheckpoint(catNum: catNum, trackId: last.trackId, positionSeconds: max(last.durationSeconds, 0), finished: true)
     }

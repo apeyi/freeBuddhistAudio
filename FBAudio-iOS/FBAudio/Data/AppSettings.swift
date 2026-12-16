@@ -7,13 +7,41 @@ final class AppSettings: ObservableObject {
     static let shared = AppSettings()
 
     private let defaults = UserDefaults.standard
+    /// The old English only switch: only read, for someone updating (see `talkLanguages`).
     private static let englishOnlyKey = "english_only"
+    private static let talkLanguagesKey = "talk_languages"
+    private static let autoplayNextKey = "autoplay_next"
+    private static let transcriptTextSizeKey = "transcript_text_size"
     private static let preferRemasteredKey = "prefer_remastered"
     static let wifiOnlyDownloadsKey = "wifi_only_downloads"
+    private static let followedPodcastsKey = "followed_podcasts"
 
-    /// Hide talks and lists in languages other than English (default on).
-    @Published var englishOnly: Bool {
-        didSet { defaults.set(englishOnly, forKey: Self.englishOnlyKey) }
+    /// Podcasts followed in this app (their slugs): their new episodes show first in Explore and on My FBA.
+    @Published private(set) var followedPodcasts: Set<String> {
+        didSet { defaults.set(followedPodcasts.sorted(), forKey: Self.followedPodcastsKey) }
+    }
+
+    func setPodcastFollowed(_ slug: String, followed: Bool) {
+        if followed { followedPodcasts.insert(slug) } else { followedPodcasts.remove(slug) }
+    }
+
+    /// Talk languages: ISO codes whose talks appear in the site lists and search
+    /// (default English; empty = every language).
+    @Published var talkLanguages: Set<String> {
+        didSet { defaults.set(talkLanguages.sorted(), forKey: Self.talkLanguagesKey) }
+    }
+
+    /// True while only English is ticked: menus and lists then hide entries marked as another language.
+    var englishOnly: Bool { TalkLanguages.isEnglishOnly(talkLanguages) }
+
+    /// Play the next talk automatically, 10 seconds after a talk ends (default off).
+    @Published var autoplayNext: Bool {
+        didSet { defaults.set(autoplayNext, forKey: Self.autoplayNextKey) }
+    }
+
+    /// The transcript reader's text size: an index into `TranscriptText.textSizes`.
+    @Published var transcriptTextSize: Int {
+        didSet { defaults.set(transcriptTextSize, forKey: Self.transcriptTextSizeKey) }
     }
 
     /// Play the remastered version when a talk has one (default on).
@@ -28,7 +56,14 @@ final class AppSettings: ObservableObject {
 
     init() {
         wifiOnlyDownloads = defaults.bool(forKey: Self.wifiOnlyDownloadsKey)
-        englishOnly = defaults.object(forKey: Self.englishOnlyKey) as? Bool ?? true
+        followedPodcasts = Set(defaults.stringArray(forKey: Self.followedPodcastsKey) ?? [])
+        // Someone updating keeps what the old English only switch said.
+        let storedLanguages = defaults.stringArray(forKey: Self.talkLanguagesKey)
+        let legacyEnglishOnly = defaults.object(forKey: Self.englishOnlyKey) as? Bool
+        talkLanguages = storedLanguages.map { Set($0) } ?? TalkLanguages.fromLegacy(legacyEnglishOnly)
+        autoplayNext = defaults.bool(forKey: Self.autoplayNextKey)
+        let storedSize = defaults.object(forKey: Self.transcriptTextSizeKey) as? Int ?? TranscriptText.defaultSize
+        transcriptTextSize = min(max(storedSize, 0), TranscriptText.textSizes.count - 1)
         preferRemastered = defaults.object(forKey: Self.preferRemasteredKey) as? Bool ?? true
     }
 

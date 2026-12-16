@@ -42,6 +42,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var resolver: PlaybackResolver
     @Inject lateinit var tree: LibraryTree
     @Inject lateinit var persistence: PlaybackPersistence
+    @Inject lateinit var upNext: UpNextController
     @Inject lateinit var sleepTimer: SleepTimer
 
     private var mediaSession: MediaLibrarySession? = null
@@ -76,6 +77,8 @@ class PlaybackService : MediaLibraryService() {
             }
         })
         persistence.attach(player, serviceScope)
+        // Before the sleep timer, which forgets "End of this talk" as the talk ends.
+        upNext.attach(player, serviceScope)
         sleepTimer.attach(player, serviceScope)
 
         // PendingIntent so tapping the notification (re)launches the app — without

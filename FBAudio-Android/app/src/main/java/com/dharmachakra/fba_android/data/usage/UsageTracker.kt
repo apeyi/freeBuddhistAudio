@@ -1,5 +1,6 @@
 package com.dharmachakra.fba_android.data.usage
 
+import com.dharmachakra.fba_android.domain.PodcastRules
 import android.content.Context
 import android.util.Log
 import com.dharmachakra.fba_android.api.apis.UsageApi
@@ -47,6 +48,8 @@ class UsageTracker @Inject constructor(
 
     /** [elapsedMs] more of [catNum] was listened to (wall-clock, while playing). */
     fun onListened(catNum: String, elapsedMs: Long) {
+        // The counts are of FBA's talks: podcast episodes are counted by the podcast host.
+        if (PodcastRules.isEpisode(catNum)) return
         val due = synchronized(this) { playCounter.listened(catNum, elapsedMs, catNum in counted()) }
         if (!due) return
         appScope.launch {
@@ -62,6 +65,7 @@ class UsageTracker @Inject constructor(
 
     /** [catNum] was played to the end (or marked finished), so the next listen counts again. */
     fun onFinished(catNum: String) = synchronized(this) {
+        if (PodcastRules.isEpisode(catNum)) return@synchronized
         playCounter.finished(catNum)
         saveCounted(counted() - catNum)
     }

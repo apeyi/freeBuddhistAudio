@@ -69,7 +69,8 @@ struct MiniPlayer: View {
 
 extension View {
     /// Reserves bottom space matching the floating mini player's height (when a
-    /// talk is loaded) so a scroll view's content isn't hidden behind it. The
+    /// talk is loaded), and the Read aloud bar's while a text is being read, so a
+    /// scroll view's content isn't hidden behind them. The
     /// space is sized by an invisible copy of the real player — no hardcoded
     /// height — and the visible player itself is drawn once by ContentView.
     /// Apply this to each screen's own scroll container: a `safeAreaInset` on the
@@ -84,9 +85,14 @@ private struct MiniPlayerClearance: ViewModifier {
 
     func body(content: Content) -> some View {
         content.safeAreaInset(edge: .bottom, spacing: 0) {
-            if player.isVisible {
-                MiniPlayer(player: player, onExpand: {})
+            VStack(spacing: 0) {
+                // The Read aloud bar sits above the talk's bar while a text is being read.
+                ReadAloudBar(onOpen: { _ in })
                     .hidden()
+                if player.isVisible {
+                    MiniPlayer(player: player, onExpand: {})
+                        .hidden()
+                }
             }
         }
     }

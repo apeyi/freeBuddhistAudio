@@ -18,6 +18,8 @@ class AppViewModel @Inject constructor(
     membership: MembershipRepository,
     private val auth: AuthRepository,
     private val content: com.dharmachakra.fba_android.data.repository.ContentRepository,
+    /** Read aloud lives app-wide: its bar shows wherever the listener goes. */
+    val readAloud: com.dharmachakra.fba_android.player.ReadAloud,
 ) : ViewModel() {
     val isMember: StateFlow<Boolean> = membership.isMember
         .stateIn(viewModelScope, SharingStarted.Eagerly, membership.isMember.value)

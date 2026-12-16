@@ -267,7 +267,7 @@ fun DetailScreen(
     }
 }
 
-private fun talkUrl(catNum: String) = "https://www.freebuddhistaudio.com/audio/details?num=${Uri.encode(catNum)}"
+private fun talkUrl(catNum: String) = com.dharmachakra.fba_android.domain.PodcastRules.shareUrl(catNum)
 
 @Composable
 private fun TalkPageContent(

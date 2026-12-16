@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dharmachakra.fba_android.domain.model.SearchResult
+import com.dharmachakra.fba_android.ui.list.ListRules
 import com.dharmachakra.fba_android.ui.theme.FbaColors
 
 /** Black play/pause symbol in a light grey circle (lists). */
@@ -122,10 +123,13 @@ fun CompactTalkRow(
     }
 }
 
-/** The grey line under a list item's title: "Speaker · year", or "Series · Speaker". */
+/** The grey line under a list item's title: "Speaker · year · length", or "Series · Speaker · 7 talks". */
 fun SearchResult.metaLine(): String = when {
-    isSeries -> listOf("Series", speaker, year.takeIf { it > 0 }?.toString()).filter { !it.isNullOrBlank() }.joinToString(" · ")
-    isCollection -> "Collection"
-    isBrowseLink -> ""
-    else -> listOf(speaker, year.takeIf { it > 0 }?.toString()).filter { !it.isNullOrBlank() }.joinToString(" · ")
+    isSeries -> listOf(
+        "Series", speaker, talkCount.takeIf { it > 0 }?.let { ListRules.talksLabel(it) }, year.takeIf { it > 0 }?.toString(),
+    ).filter { !it.isNullOrBlank() }.joinToString(" · ")
+    isCollection -> listOfNotNull("Collection", talkCount.takeIf { it > 0 }?.let { ListRules.talksLabel(it) }).joinToString(" · ")
+    isBrowseLink -> talkCount.takeIf { it > 0 }?.let { ListRules.talksLabel(it) } ?: ""
+    else -> listOf(speaker, year.takeIf { it > 0 }?.toString(), ListRules.lengthLabel(durationSeconds))
+        .filter { !it.isNullOrBlank() }.joinToString(" · ")
 }

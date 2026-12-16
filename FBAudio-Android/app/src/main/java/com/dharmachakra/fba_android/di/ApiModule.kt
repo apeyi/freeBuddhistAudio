@@ -74,6 +74,10 @@ object ApiModule {
     fun provideSearchApi(@Named("apiClient") client: OkHttpClient): SearchApi = SearchApi(BASE_URL, client)
 
     @Provides @Singleton
+    fun providePodcastsApi(@Named("apiClient") client: OkHttpClient): com.dharmachakra.fba_android.api.apis.PodcastsApi =
+        com.dharmachakra.fba_android.api.apis.PodcastsApi(BASE_URL, client)
+
+    @Provides @Singleton
     fun provideMeApi(@Named("apiClient") client: OkHttpClient): MeApi = MeApi(BASE_URL, client)
 
     /** Anonymous counts go out on the plain client: they must never carry a sign-in token. */

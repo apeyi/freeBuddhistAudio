@@ -1,5 +1,7 @@
 package com.dharmachakra.fba_android.ui.explore
 
+import com.dharmachakra.fba_android.domain.PodcastRules
+import com.dharmachakra.fba_android.ui.list.ListRules
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -72,6 +74,9 @@ fun ExploreScreen(
     onLanguagesSettings: () -> Unit,
     onDigitalLegacyClick: () -> Unit,
     onDonateClick: () -> Unit,
+    onPodcastClick: (String) -> Unit = {},
+    /** Play a podcast episode (its player id) in the Now Playing bar. */
+    onPlayEpisode: (String) -> Unit = {},
     viewModel: ExploreViewModel = hiltViewModel(),
 ) {
     val s by viewModel.uiState.collectAsStateWithLifecycle()
@@ -112,6 +117,10 @@ fun ExploreScreen(
                     }
                 }
             }
+            // Podcasts followed in this app come first; the others sit after Latest series.
+            items(s.podcasts.filter { it.podcast.slug in s.followedPodcasts }, key = { "pf:${it.podcast.slug}" }) { row ->
+                PodcastSection(row, onPodcastClick, onPlayEpisode)
+            }
             if (s.newOnFba.isNotEmpty()) item {
                 Row_("New on FBA", subtitle = "Single talks. Series are below.",
                     onSeeAll = { onSourceClick(ContentSource.ApiCollection("latest", "New on FBA"), "New on FBA") }) {
@@ -134,6 +143,9 @@ fun ExploreScreen(
                     items(s.latestSeries) { TalkCard(it, 108.dp) { onItemClick(it) } }
                     item { SeeAllTile(108.dp, "All series") { onSourceClick(ContentSource.ApiCollection("all_series", "Series"), "Series") } }
                 }
+            }
+            items(s.podcasts.filter { it.podcast.slug !in s.followedPodcasts }, key = { "p:${it.podcast.slug}" }) { row ->
+                PodcastSection(row, onPodcastClick, onPlayEpisode)
             }
             if (s.speakers.isNotEmpty()) item {
                 Row_("Speakers", onSeeAll = { onSourceClick(ContentSource.ApiCollection("speakers", "All speakers"), "All speakers") }) {
@@ -274,6 +286,27 @@ private fun TalkCard(item: SearchResult, size: Dp, onClick: () -> Unit) {
     Column(Modifier.width(size).clickable(role = Role.Button, onClick = onClick)) {
         Artwork(item.imageUrl, modifier = Modifier.size(size).clip(RoundedCornerShape(12.dp)))
         CardText(item.title, item.speaker)
+    }
+}
+
+/** A podcast's row: the cover ("Follow and listen", opens the podcast page), then its latest episodes, which play. */
+@Composable
+private fun PodcastSection(row: PodcastRow, onPodcastClick: (String) -> Unit, onPlayEpisode: (String) -> Unit) {
+    val year = java.time.LocalDate.now().year
+    Row_(row.podcast.title, subtitle = row.podcast.tagline, onSeeAll = { onPodcastClick(row.podcast.slug) }) {
+        item {
+            Column(Modifier.width(150.dp).clickable(role = Role.Button) { onPodcastClick(row.podcast.slug) }) {
+                Artwork(row.podcast.imageUrl, modifier = Modifier.size(150.dp).clip(RoundedCornerShape(12.dp)))
+                Text("Follow and listen", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+        items(row.episodes, key = { it.id }) { e ->
+            Column(Modifier.width(150.dp).clickable(role = Role.Button, onClickLabel = "Play") { onPlayEpisode(PodcastRules.talkId(e.id)) }) {
+                Artwork(e.imageUrl.ifBlank { row.podcast.imageUrl }, modifier = Modifier.size(150.dp).clip(RoundedCornerShape(12.dp)))
+                CardText(e.title, PodcastRules.metaLine("", e.publishedAt, ListRules.lengthLabel(e.durationSeconds), year))
+            }
+        }
     }
 }
 

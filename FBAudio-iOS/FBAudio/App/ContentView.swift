@@ -52,7 +52,7 @@ struct ContentView: View {
                 )
                 .navigationDestination(for: Route.self) { route in routeView(route) }
             }
-            .miniPlayerInset(player: player, isHidden: showPlayer) { showPlayer = true }
+            .miniPlayerInset(player: player, isHidden: showPlayer, onOpenReading: openReading) { showPlayer = true }
             .tabItem { Label("Home", systemImage: "house.fill") }
             .tag(Tab.home)
 
@@ -64,11 +64,13 @@ struct ContentView: View {
                     onMenuClick: { path, title in navigate(.menu(path, title)) },
                     onContinueSeeAll: { navigate(.continueListening) },
                     onDigitalLegacyClick: { navigate(.digitalLegacy) },
-                    onDonateClick: openDonate
+                    onDonateClick: openDonate,
+                    onPodcastClick: { navigate(.podcast($0)) },
+                    onPlayEpisode: { player.playById($0) }
                 )
                 .navigationDestination(for: Route.self) { route in routeView(route) }
             }
-            .miniPlayerInset(player: player, isHidden: showPlayer) { showPlayer = true }
+            .miniPlayerInset(player: player, isHidden: showPlayer, onOpenReading: openReading) { showPlayer = true }
             .tabItem { Label("Explore", systemImage: "square.grid.2x2.fill") }
             .tag(Tab.explore)
 
@@ -81,11 +83,13 @@ struct ContentView: View {
             NavigationStack(path: $searchPath) {
                 SearchScreen(
                     onTalkClick: { navigateToDetail($0) },
-                    onItemClick: { openItem($0) }
+                    onItemClick: { openItem($0) },
+                    onTranscriptClick: { id, query in navigate(.text(id, query)) },
+                    onSignIn: { showLogin = true }
                 )
                 .navigationDestination(for: Route.self) { route in routeView(route) }
             }
-            .miniPlayerInset(player: player, isHidden: showPlayer) { showPlayer = true }
+            .miniPlayerInset(player: player, isHidden: showPlayer, onOpenReading: openReading) { showPlayer = true }
             .tabItem { Label("Search", systemImage: "magnifyingglass") }
             .tag(Tab.search)
 
@@ -99,11 +103,12 @@ struct ContentView: View {
                     onHistoryClick: { navigate(.history) },
                     onSettingsClick: { navigate(.settings) },
                     onHelpClick: { navigate(.help) },
-                    onExploreClick: { selectedTab = Tab.explore }
+                    onExploreClick: { selectedTab = Tab.explore },
+                    onPodcastClick: { navigate(.podcast($0)) }
                 )
                 .navigationDestination(for: Route.self) { route in routeView(route) }
             }
-            .miniPlayerInset(player: player, isHidden: showPlayer) { showPlayer = true }
+            .miniPlayerInset(player: player, isHidden: showPlayer, onOpenReading: openReading) { showPlayer = true }
             .tabItem { Label("My FBA", systemImage: "person.crop.circle.fill") }
             .tag(Tab.myFba)
         }
@@ -132,10 +137,26 @@ struct ContentView: View {
                     selectedTab = tab
                 }
             )
+            // Up next over the full-screen player: a sheet cannot open from underneath it.
+            .modifier(UpNextPresenter(
+                enabled: true,
+                onTalkClick: { catNum in
+                    showPlayer = false
+                    navigateToDetail(catNum)
+                },
+                onSupport: openDonate
+            ))
         }
         .sheet(isPresented: $showLogin) {
             LoginScreen(onDone: { showLogin = false })
         }
+        // Up next: offered when a talk finishes, wherever it was played from. It waits while the
+        // player, the sign-in sheet or the "Delete download?" question is in front.
+        .modifier(UpNextPresenter(
+            enabled: !showPlayer && !showLogin && !player.showDeleteDownloadPrompt,
+            onTalkClick: { navigateToDetail($0) },
+            onSupport: openDonate
+        ))
         .onOpenURL { url in
             handleDeepLink(url)
         }
@@ -148,8 +169,9 @@ struct ContentView: View {
             if let link = UserDefaults.standard.string(forKey: "fbaDeepLink"), let url = URL(string: link) {
                 handleDeepLink(url)
             }
-            // Debug/CI hook: `-fbaRoute settings|help|continue|history` opens a My FBA page.
-            let routes: [String: Route] = ["settings": .settings, "help": .help, "continue": .continueListening, "history": .history]
+            // Debug/CI hook: `-fbaRoute settings|languages|help|continue|history` opens a My FBA page.
+            let routes: [String: Route] = ["settings": .settings, "languages": .talkLanguages, "help": .help,
+                                           "continue": .continueListening, "history": .history]
             if let name = UserDefaults.standard.string(forKey: "fbaRoute"), let route = routes[name] {
                 selectedTab = Tab.myFba
                 myFbaPath.append(route)
@@ -191,6 +213,8 @@ struct ContentView: View {
         case detail(String)
         case browse(BrowseModeRoute)
         case transcript(String, String)
+        /// A text from transcript search: its id and the term to highlight.
+        case text(String, String)
         /// A list of talks/series from any source
         case list(ContentSource, String)
         /// A section of the website's curated menu ("themes", "people", "places", …)
@@ -202,7 +226,10 @@ struct ContentView: View {
         case continueListening
         case history
         case settings
+        case talkLanguages
         case help
+        /// A podcast's page, by its slug ("fba", "dharmabytes").
+        case podcast(String)
 
         /// Series links from talk pages / search are hrefs; resolve them to the series list.
         static func seriesFromHref(_ href: String) -> Route {
@@ -245,6 +272,16 @@ struct ContentView: View {
 
     private func navigateToBrowse(_ mode: BrowseModeRoute) {
         navigate(.browse(mode))
+    }
+
+    /// The Read aloud bar goes back to the text being read, unless that reader is the page showing.
+    private func openReading(_ reader: ReadAloud.Reader) {
+        if ReadAloud.shared.readerOnScreen == reader { return }
+        if reader.textId.isEmpty {
+            navigate(.transcript(reader.transcriptUrl, reader.catNum))
+        } else {
+            navigate(.text(reader.textId, reader.query))
+        }
     }
 
     /// Talks → detail; series → series list; speaker/place/year tiles → their listing.
@@ -349,7 +386,11 @@ struct ContentView: View {
                 onSeriesSelect: { navigate(Route.seriesFromHref($0)) }
             )
         case .transcript(let url, let catNum):
-            TranscriptScreen(transcriptUrl: url, catNum: catNum)
+            TranscriptScreen(reader: ReadAloud.Reader(transcriptUrl: url, catNum: catNum),
+                             onSpeakerClick: { navigateToBrowse(.speaker($0)) })
+        case .text(let id, let query):
+            TranscriptScreen(reader: ReadAloud.Reader(textId: id, query: query),
+                             onSpeakerClick: { navigateToBrowse(.speaker($0)) })
         case .list(let source, let title):
             ListScreen(source: source, initialTitle: title, onItemClick: openItem, onDonateClick: openDonate,
                        onSpeakerClick: { navigateToBrowse(.speaker($0)) },
@@ -365,9 +406,14 @@ struct ContentView: View {
         case .history:
             HistoryScreen(continueOnly: false, onTalkClick: { navigateToDetail($0) })
         case .settings:
-            SettingsScreen(onDownloadsClick: { navigate(canDownload ? .downloads : .join) }, onContactSupport: { navigate(.help) })
+            SettingsScreen(onDownloadsClick: { navigate(canDownload ? .downloads : .join) }, onContactSupport: { navigate(.help) },
+                           onTalkLanguagesClick: { navigate(.talkLanguages) })
+        case .talkLanguages:
+            TalkLanguagesScreen()
         case .help:
             HelpScreen()
+        case .podcast(let slug):
+            PodcastScreen(slug: slug)
         case .collections:
             CollectionsScreen(
                 onCollectionClick: { openMenuNode($0, parentPath: ["collections"]) },
@@ -391,10 +437,16 @@ private extension View {
     /// Places the mini player in a reserved strip at the bottom of a tab's
     /// content — above the tab bar, not floating over it — so SwiftUI insets the
     /// tab's scroll views by the player's real height.
-    func miniPlayerInset(player: AudioPlayer, isHidden: Bool, onExpand: @escaping () -> Void) -> some View {
+    func miniPlayerInset(player: AudioPlayer, isHidden: Bool,
+                         onOpenReading: @escaping (ReadAloud.Reader) -> Void,
+                         onExpand: @escaping () -> Void) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) {
             if !isHidden {
-                MiniPlayer(player: player, onExpand: onExpand)
+                // Read aloud has its own bar, above the talk's.
+                VStack(spacing: 0) {
+                    ReadAloudBar(onOpen: onOpenReading)
+                    MiniPlayer(player: player, onExpand: onExpand)
+                }
             }
         }
     }

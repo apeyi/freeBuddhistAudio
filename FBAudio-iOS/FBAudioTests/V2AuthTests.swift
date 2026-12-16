@@ -197,6 +197,45 @@ final class V2AuthTests: XCTestCase {
         XCTAssertEqual(HistoryRepository.merge(local: [local(finishedAt.addingTimeInterval(-1))], items: [try item(nil)])[0].positionMs, 30_000)
     }
 
+    /// The account's talks in progress carry how long is left, which places them without fetching the talk.
+    func testContinueListeningItemsTakeTheAccountsPosition() throws {
+        func item(_ duration: String, _ remaining: String) throws -> V2ContinueItem {
+            let json = """
+            {"talk":{"kind":"talk","id":"01","title":"T","subtitle":"S","image":"https://x/i.jpg","year":null,"language":"en","speaker":"S",
+                     "place":null,"placeName":null,"omOnly":false,"talkCount":null,"hasRemaster":false,"durationSeconds":\(duration),"webUrl":"https://x"},
+             "checkpoint":{"catNum":"01","trackId":"a1","timeSeconds":30,"updatedAt":"2026-11-20T10:10:00.000Z","finishedAt":null},
+             "remainingSeconds":\(remaining)}
+            """.data(using: .utf8)!
+            return try CodableHelper.jsonDecoder.decode(V2ContinueItem.self, from: json)
+        }
+        let known = try item("600", "450")
+        let updatedAt = known.checkpoint.updatedAt
+
+        let fresh = HistoryRepository.mergeContinue(existing: nil, item: known)
+        XCTAssertEqual(fresh.catNum, "01")
+        XCTAssertEqual(fresh.speaker, "S")
+        XCTAssertEqual(fresh.timestamp, updatedAt)
+        XCTAssertEqual(fresh.totalDurationSeconds, 600)
+        XCTAssertEqual(fresh.positionMs, 150_000)
+        XCTAssertTrue(HistoryRepository.hasPosition(known))
+
+        // The account's position wins over the iPhone's; the newer listen time is kept.
+        let later = updatedAt.addingTimeInterval(1)
+        let local = PersistenceManager.RecentlyListened(catNum: "01", title: "Local title", speaker: "S", imageUrl: "",
+                                                        positionMs: 5_000, trackIndex: 0, totalDurationSeconds: 600, timestamp: later)
+        let merged = HistoryRepository.mergeContinue(existing: local, item: known)
+        XCTAssertEqual(merged.positionMs, 150_000)
+        XCTAssertEqual(merged.timestamp, later)
+        XCTAssertEqual(merged.title, "Local title")
+
+        // Length or time left unknown: the iPhone's position stays until the talk is looked up.
+        let unknown = try item("null", "null")
+        XCTAssertFalse(HistoryRepository.hasPosition(unknown))
+        XCTAssertEqual(HistoryRepository.mergeContinue(existing: local, item: unknown).positionMs, 5_000)
+        XCTAssertEqual(HistoryRepository.mergeContinue(existing: local, item: unknown).totalDurationSeconds, 600)
+        XCTAssertFalse(HistoryRepository.hasPosition(try item("600", "null")))
+    }
+
     func testBrowseCategoriesAreSangharakshitaThenYears() {
         let cats = TalkRepository.browseCategories(currentYear: 2026)
         XCTAssertEqual(cats.first?.type, .sangharakshita)

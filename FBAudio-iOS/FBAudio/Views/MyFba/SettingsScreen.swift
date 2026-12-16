@@ -1,18 +1,21 @@
 import SwiftUI
 
-/// Settings (SPEC "Settings"): Playback (Download over Wi-Fi only), Talks (Talk languages),
-/// Listening history (Clear listening history), Storage (Downloads, Remove all downloads) and
-/// About (Contact support, Version). No remastered setting: the switch is on each remastered
-/// talk. Mirrors Android `SettingsScreen`.
+/// Settings (SPEC "Settings"): Playback (Play the next talk automatically, Download over Wi-Fi
+/// only), Talks (Talk languages), Listening history (Clear listening history), Storage (Downloads,
+/// Remove all downloads) and About (Contact support, Version). No remastered setting: the switch
+/// is on each remastered talk. Mirrors Android `SettingsScreen`.
 struct SettingsScreen: View {
     var onDownloadsClick: () -> Void = {}
     var onContactSupport: () -> Void = {}
+    var onTalkLanguagesClick: () -> Void = {}
 
     @ObservedObject private var settings = AppSettings.shared
     @ObservedObject private var auth = AuthRepository.shared
     @ObservedObject private var downloadManager = DownloadManager.shared
     @State private var clearHistory = false
     @State private var removeDownloads = false
+    /// The site's talk languages, for the names on the Talk languages row.
+    @State private var languages: [V2Catalogue.LanguageEntry] = []
 
     private var completed: [DownloadManager.DownloadState] {
         downloadManager.downloads.values.filter { $0.status == .complete && !$0.transcriptOnly }
@@ -20,21 +23,39 @@ struct SettingsScreen: View {
     private var bytes: Int64 { completed.reduce(0) { $0 + $1.totalBytes } }
     private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
 
+    /// "English", "English, Deutsch", "3 languages" or "All languages".
+    private var languagesSummary: String {
+        var names: [String: String] = [:]
+        for language in languages {
+            names[language.code] = TalkLanguages.label(code: language.code, name: language.name, nativeName: language.nativeName)
+        }
+        return TalkLanguages.summary(settings.talkLanguages, names: names)
+    }
+
     var body: some View {
         Form {
             Section {
-                Toggle("Download over Wi-Fi only", isOn: $settings.wifiOnlyDownloads)
+                Toggle("Play the next talk automatically", isOn: $settings.autoplayNext)
             } header: { Text("Playback") } footer: {
+                Text("When on, the Up next sheet starts the next talk 10 seconds after a talk ends.")
+            }
+
+            Section {
+                Toggle("Download over Wi-Fi only", isOn: $settings.wifiOnlyDownloads)
+            } footer: {
                 Text("Downloads wait for Wi-Fi, so they don't use mobile data.")
             }
 
             Section("Talks") {
-                Picker("Talk languages", selection: $settings.englishOnly) {
-                    Text("English").tag(true)
-                    Text("All languages").tag(false)
+                Button(action: onTalkLanguagesClick) {
+                    HStack {
+                        Text("Talk languages").foregroundStyle(FbaColors.black)
+                        Spacer()
+                        Text(languagesSummary).foregroundStyle(FbaColors.meta)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(FbaColors.grey500)
+                            .accessibilityHidden(true)
+                    }
                 }
-                .pickerStyle(.navigationLink)
-                .onChange(of: settings.englishOnly) { _ in ContentRepository.shared.invalidateMemo() }
             }
 
             Section {
@@ -61,6 +82,7 @@ struct SettingsScreen: View {
         .miniPlayerClearance()
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)
+        .task { languages = await ContentRepository.shared.getLanguages() }
         // Action sheet (SPEC): clear on this iPhone; when signed in, also from the FBA account; Cancel.
         .confirmationDialog("Clear listening history?", isPresented: $clearHistory, titleVisibility: .visible) {
             Button("Clear on this iPhone", role: .destructive) { clear(alsoAccount: false) }
@@ -83,5 +105,64 @@ struct SettingsScreen: View {
         PersistenceManager.shared.clearRecentlyListened()
         // The account forgets the whole history and every saved position, for good.
         if alsoAccount { Task { await HistoryRepository.shared.clearAccountHistory() } }
+    }
+}
+
+/// Settings, Talk languages: the site's languages with ticks; several can be ticked, and none
+/// ticked means every language. The app itself stays in English. Mirrors Android `TalkLanguagesPage`.
+struct TalkLanguagesScreen: View {
+    @ObservedObject private var settings = AppSettings.shared
+    @State private var languages: [V2Catalogue.LanguageEntry] = []
+    @Environment(\.pageColors) private var page
+
+    private var footnote: String {
+        settings.talkLanguages.isEmpty
+            ? "Nothing ticked, so talks in every language appear. The app itself stays in English."
+            : "Tick as many as you like. The app itself stays in English."
+    }
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(languages, id: \.code) { language in row(language) }
+            } header: {
+                Text("Talks in these languages appear in New on FBA, Popular and your search results. You can still browse any language from Explore.")
+                    .textCase(nil)
+            } footer: {
+                Text(footnote)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .miniPlayerClearance()
+        .navigationTitle("Talk languages")
+        .navigationBarTitleDisplayMode(.large)
+        .task { languages = Self.ordered(await ContentRepository.shared.getLanguages()) }
+    }
+
+    private func row(_ language: V2Catalogue.LanguageEntry) -> some View {
+        let ticked = settings.talkLanguages.contains(language.code)
+        return Button { toggle(language.code) } label: {
+            HStack {
+                Text(TalkLanguages.label(code: language.code, name: language.name, nativeName: language.nativeName))
+                    .foregroundStyle(FbaColors.black)
+                Spacer()
+                if ticked { Image(systemName: "checkmark").foregroundStyle(page.deep) }
+            }
+        }
+        .accessibilityAddTraits(ticked ? .isSelected : [])
+    }
+
+    private func toggle(_ code: String) {
+        settings.talkLanguages = TalkLanguages.toggle(settings.talkLanguages, code)
+        // The site lists are fetched again for the new choice.
+        ContentRepository.shared.invalidateMemo()
+    }
+
+    /// The site's languages in the design's order.
+    static func ordered(_ all: [V2Catalogue.LanguageEntry]) -> [V2Catalogue.LanguageEntry] {
+        let order = TalkLanguages.sort(all.map { $0.code })
+        return all.sorted { a, b in
+            (order.firstIndex(of: a.code) ?? order.count) < (order.firstIndex(of: b.code) ?? order.count)
+        }
     }
 }

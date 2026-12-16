@@ -1,5 +1,13 @@
 package com.dharmachakra.fba_android.ui.search
 
+import com.dharmachakra.fba_android.ui.list.ListRules
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import com.dharmachakra.fba_android.domain.model.TranscriptHit
+import com.dharmachakra.fba_android.ui.components.Artwork
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,6 +58,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dharmachakra.fba_android.domain.model.SearchResult
 import com.dharmachakra.fba_android.ui.components.CompactTalkRow
+import com.dharmachakra.fba_android.ui.components.FbaChip
 import com.dharmachakra.fba_android.ui.components.EmptyState
 import com.dharmachakra.fba_android.ui.components.ErrorMessage
 import com.dharmachakra.fba_android.ui.components.FbaPrimaryButton
@@ -64,8 +73,8 @@ private const val OVERVIEW_ROWS = 3
 /**
  * Search (v1.0 design): field, category chips (Audio | Speakers | Transcripts | Podcasts), the
  * language row with All languages pinned, then results grouped (Talks, Series, Speakers, ...)
- * with "See all n". Talk rows have the grey play circle. Transcript and podcast search aren't in
- * the app's API yet, so those chips offer the same search on freebuddhistaudio.com.
+ * with "See all n". Talk rows have the grey play circle. Transcripts searches inside the
+ * texts (rows open the reader on the term); Podcasts searches both podcasts (rows play the episode).
  */
 @Composable
 fun SearchScreen(
@@ -74,6 +83,9 @@ fun SearchScreen(
     onItemClick: (SearchResult) -> Unit = {},
     onBack: () -> Unit,
     onOpenUrl: (String) -> Unit = {},
+    /** A transcript result: the text's id and the search term to highlight in the reader. */
+    onTranscriptClick: (String, String) -> Unit = { _, _ -> },
+    onSignIn: () -> Unit = {},
     playerViewModel: PlayerViewModel? = null,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
@@ -150,14 +162,62 @@ fun SearchScreen(
             }
 
             when (state.category) {
-                SearchCategory.TRANSCRIPTS, SearchCategory.PODCASTS -> item {
-                    val transcripts = state.category == SearchCategory.TRANSCRIPTS
-                    WebSearchCard(
-                        text = if (transcripts) "Searching inside transcripts is coming to the app. For now, you can search them on the website."
-                               else "Podcast search is coming to the app. For now, you can search the podcasts on the website.",
-                        enabled = state.query.isNotBlank(),
-                    ) {
-                        onOpenUrl("https://www.freebuddhistaudio.com/search?s=0&r=10&b=p&q=${Uri.encode(state.query.trim())}&t=${if (transcripts) "text" else "podcast"}")
+                SearchCategory.TRANSCRIPTS -> {
+                    val t = state.transcripts
+                    item(key = "t:title") {
+                        Text("Transcripts", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = FbaColors.black,
+                            modifier = Modifier.padding(start = PageMargin, end = PageMargin, top = 6.dp, bottom = 4.dp))
+                    }
+                    // Seminar transcripts are for Order members: everyone else is told so.
+                    if (!state.isOrderMember) item(key = "t:seminars") {
+                        SeminarCard(signedIn = state.signedIn, onSignIn = onSignIn)
+                    }
+                    when {
+                        t.isLoading && t.items.isEmpty() -> item { LoadingIndicator() }
+                        t.error != null -> item { ErrorMessage(t.error, onRetry = { viewModel.search() }) }
+                        state.query.trim().length < 3 -> item {
+                            Text("Type a word or phrase to search inside transcripts.", fontSize = 14.sp, color = FbaColors.meta,
+                                modifier = Modifier.padding(horizontal = PageMargin, vertical = 12.dp))
+                        }
+                        t.query.isNotEmpty() && t.items.isEmpty() -> item { EmptyState("No transcripts mention \"${t.query}\"") }
+                        else -> items(t.items, key = { "t|${it.id}" }) { hit ->
+                            TranscriptRow(hit) { focusManager.clearFocus(); onTranscriptClick(hit.id, t.query) }
+                        }
+                    }
+                }
+                SearchCategory.PODCASTS -> {
+                    val pods = state.podcasts
+                    item(key = "p:title") {
+                        Row(Modifier.fillMaxWidth().padding(start = PageMargin, end = PageMargin, top = 6.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text("Podcasts", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = FbaColors.black, modifier = Modifier.weight(1f))
+                            if (pods.items.isNotEmpty()) Text("${pods.items.size} found", fontSize = 13.sp, color = FbaColors.meta)
+                        }
+                    }
+                    when {
+                        pods.isLoading && pods.items.isEmpty() -> item { LoadingIndicator() }
+                        pods.error != null -> item { ErrorMessage(pods.error, onRetry = { viewModel.search() }) }
+                        state.query.trim().length < 3 -> item {
+                            Text("Type a word or phrase to search The FBA Podcast and Dharmabytes.", fontSize = 14.sp, color = FbaColors.meta,
+                                modifier = Modifier.padding(horizontal = PageMargin, vertical = 12.dp))
+                        }
+                        pods.query.isNotEmpty() && pods.items.isEmpty() -> item { EmptyState("No podcast episodes for \"${pods.query}\"") }
+                        // An episode row plays the episode; it can then be opened full screen from the bar.
+                        else -> items(pods.items, key = { "p|${it.catNum}" }) { r ->
+                            Column(Modifier.padding(horizontal = PageMargin)) {
+                                CompactTalkRow(
+                                    title = r.title,
+                                    meta = listOfNotNull(r.speaker.takeIf { it.isNotBlank() }, r.year.takeIf { it > 0 }?.toString(),
+                                        ListRules.lengthLabel(r.durationSeconds)).joinToString(" · "),
+                                    imageUrl = r.imageUrl,
+                                    onClick = { focusManager.clearFocus(); play(r) },
+                                    onPlay = if (playerViewModel != null) ({ play(r) }) else null,
+                                    isCurrent = player?.activeCatNum == r.catNum,
+                                    isPlaying = player?.isPlaying == true,
+                                )
+                                HorizontalDivider(color = FbaColors.divider)
+                            }
+                        }
                     }
                 }
                 else -> when {
@@ -212,23 +272,6 @@ fun SearchScreen(
     }
 }
 
-/** M3 filter chip (radius 8); selected = page tint with page-colour text. */
-@Composable
-private fun FbaChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium) },
-        shape = RoundedCornerShape(8.dp),
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = FbaColors.circle,
-            labelColor = FbaColors.black,
-            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-            selectedLabelColor = MaterialTheme.colorScheme.primary,
-        ),
-        border = null,
-    )
-}
 
 @Composable
 private fun SectionHeader(title: String, seeAll: String?, back: Boolean, onSeeAll: () -> Unit, onBack: () -> Unit) {
@@ -243,15 +286,52 @@ private fun SectionHeader(title: String, seeAll: String?, back: Boolean, onSeeAl
     }
 }
 
+/** The card above transcript results (Dharmachakra's wording, 20 Oct). */
 @Composable
-private fun WebSearchCard(text: String, enabled: Boolean, onOpen: () -> Unit) {
+private fun SeminarCard(signedIn: Boolean, onSignIn: () -> Unit) {
     Column(
-        Modifier.padding(horizontal = PageMargin, vertical = 8.dp).clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.secondaryContainer).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.padding(horizontal = PageMargin, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.secondaryContainer).padding(16.dp),
     ) {
-        Text(text, fontSize = 15.sp, lineHeight = 21.sp, color = FbaColors.black)
-        if (enabled) FbaPrimaryButton("Search on freebuddhistaudio.com", onOpen)
-        else Text("Type what you're looking for above.", fontSize = 14.sp, color = FbaColors.meta)
+        Text("Seminar transcripts", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = FbaColors.black)
+        Text(
+            if (signedIn) "Seminar transcripts are for Order members."
+            else "All lecture transcripts in the archive are included by default. Sangharakshita's seminar transcripts are also available to Order members. Sign in to include them in your results.",
+            fontSize = 13.sp, lineHeight = 18.sp, color = FbaColors.grey700, modifier = Modifier.padding(top = 4.dp),
+        )
+        if (!signedIn) {
+            Text("Sign in", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 4.dp).clickable(role = Role.Button, onClick = onSignIn).padding(vertical = 6.dp))
+        }
+    }
+}
+
+/** A transcript result: speaker image, title, "Speaker · Talk transcript", and the passage with the term in the page colour. */
+@Composable
+private fun TranscriptRow(hit: TranscriptHit, onClick: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    Column(Modifier.clickable(onClick = onClick).padding(horizontal = PageMargin)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+            Artwork(url = hit.imageUrl, modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(hit.title, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = FbaColors.black)
+                Text(listOf(hit.speaker, hit.kindLabel).filter { it.isNotBlank() }.joinToString(" · "),
+                    fontSize = 13.sp, color = FbaColors.meta, modifier = Modifier.padding(top = 2.dp))
+                if (hit.excerpt.text.isNotBlank()) {
+                    val excerpt = remember(hit.excerpt, accent) {
+                        buildAnnotatedString {
+                            append(hit.excerpt.text)
+                            hit.excerpt.marks.forEach { m ->
+                                addStyle(SpanStyle(color = accent, fontWeight = FontWeight.Medium), m.start, m.end)
+                            }
+                        }
+                    }
+                    Text(excerpt, fontSize = 13.sp, lineHeight = 18.sp, color = FbaColors.grey700, maxLines = 3,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+        HorizontalDivider(color = FbaColors.divider)
     }
 }

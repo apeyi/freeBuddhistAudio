@@ -232,7 +232,8 @@ struct HomeScreen: View {
     private func openTile(_ tile: TileArt.HomeTile) {
         switch tile.title {
         case "Introducing Buddhism": onMenuClick(["collections", "introducing buddhism"], tile.title)
-        case "Meditation & mindfulness": onMenuClick(["collections", "meditation & mindfulness"], tile.title)
+        // Its own page: sub-collections as tiles, then all of its talks.
+        case "Meditation & mindfulness": onSourceClick(.namedCollection("meditation-mindfulness"), tile.title)
         case "Latest talks & meditations": onSourceClick(.apiCollection("latest", title: tile.title), tile.title)
         case "Themes": onMenuClick(["themes"], tile.title)
         case "Series": onSourceClick(.apiCollection("all_series", title: tile.title), tile.title)

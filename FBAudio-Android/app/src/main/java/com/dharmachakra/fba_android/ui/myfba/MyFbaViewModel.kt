@@ -1,5 +1,7 @@
 package com.dharmachakra.fba_android.ui.myfba
 
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.map
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dharmachakra.fba_android.data.auth.AuthRepository
@@ -44,6 +46,15 @@ class MyFbaViewModel @Inject constructor(
     private val usage: com.dharmachakra.fba_android.data.usage.UsageTracker,
 ) : ViewModel() {
 
+    /** Podcasts followed in this app, each with its latest episodes (My FBA shows the newest). */
+    val followedPodcasts: StateFlow<List<com.dharmachakra.fba_android.ui.explore.PodcastRow>> =
+        settings.followedPodcasts.map { followed ->
+            if (followed.isEmpty()) emptyList()
+            else content.getPodcasts().filter { it.slug in followed }.map { p ->
+                com.dharmachakra.fba_android.ui.explore.PodcastRow(p, runCatching { content.getEpisodes(p.slug) }.getOrDefault(emptyList()).take(1))
+            }
+        }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), emptyList())
+
     /** Mark a talk finished (Continue listening swipe): it leaves the list. */
     fun markFinished(catNum: String) {
         viewModelScope.launch {
@@ -78,6 +89,9 @@ class MyFbaViewModel @Inject constructor(
     val englishOnly: StateFlow<Boolean> = settings.englishOnly
     val preferRemastered: StateFlow<Boolean> = settings.preferRemastered
     val wifiOnlyDownloads: StateFlow<Boolean> = settings.wifiOnlyDownloads
+    val autoplayNext: StateFlow<Boolean> = settings.autoplayNext
+
+    fun setAutoplayNext(value: Boolean) = settings.setAutoplayNext(value)
 
     init {
         viewModelScope.launch {
@@ -105,8 +119,23 @@ class MyFbaViewModel @Inject constructor(
         viewModelScope.launch { auth.logout() }
     }
 
-    fun setEnglishOnly(value: Boolean) {
-        settings.setEnglishOnly(value)
+    val talkLanguages: StateFlow<Set<String>> = settings.talkLanguages
+
+    private val _languages = MutableStateFlow<List<com.dharmachakra.fba_android.data.remote.api.V2Catalogue.LanguageEntry>>(emptyList())
+    /** The site's talk languages, in the design's order (for the Talk languages screen). */
+    val languages: StateFlow<List<com.dharmachakra.fba_android.data.remote.api.V2Catalogue.LanguageEntry>> = _languages
+
+    fun loadLanguages() {
+        if (_languages.value.isNotEmpty()) return
+        viewModelScope.launch {
+            val all = content.getLanguages()
+            val order = com.dharmachakra.fba_android.domain.TalkLanguages.sort(all.map { it.code })
+            _languages.value = all.sortedBy { order.indexOf(it.code) }
+        }
+    }
+
+    fun toggleTalkLanguage(code: String) {
+        settings.setTalkLanguages(com.dharmachakra.fba_android.domain.TalkLanguages.toggle(settings.talkLanguages.value, code))
         content.invalidateMemo()
     }
 

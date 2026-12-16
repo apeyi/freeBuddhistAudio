@@ -11,6 +11,7 @@ class TalkRepository: ObservableObject {
     /// the account's saved position and Order-only visibility. When the network
     /// fails, a cached copy (however old) is returned so downloads still open offline.
     func getTalkDetail(_ catNum: String, forceRefresh: Bool = false) async -> Talk? {
+        if PodcastRules.isEpisode(catNum) { return await fetchEpisode(catNum) }
         let cached = persistence.getCachedTalk(catNum)
         if !forceRefresh, let cached, Self.isCurrentSchema(cached) { return cached }
         do {
@@ -40,13 +41,39 @@ class TalkRepository: ObservableObject {
         return !(known && missing)
     }
 
-    func searchAudio(_ query: String, language: String? = nil) async throws -> [SearchResult] {
-        try await V2Catalogue.searchTalks(query, language: language)
+    func searchAudio(_ query: String, languages: [String]? = nil) async throws -> [SearchResult] {
+        try await V2Catalogue.searchTalks(query, languages: languages)
     }
 
     /// Talks related to `catNum`, for the talk page's Related talks tab and Up next.
     func getRelatedTalks(_ catNum: String) async -> [SearchResult] {
-        ((try? await V2Catalogue.getRelatedTalks(catNum)) ?? []).filter { $0.catNum != catNum }
+        // A podcast episode has no related talks: nothing is asked for.
+        if PodcastRules.isEpisode(catNum) { return [] }
+        return ((try? await V2Catalogue.getRelatedTalks(catNum)) ?? []).filter { $0.catNum != catNum }
+    }
+
+    /// A podcast episode as something the player can play: one track, the episode's own artwork.
+    /// Kept like a talk, so an episode in Recently listened still opens without a connection.
+    private func fetchEpisode(_ catNum: String) async -> Talk? {
+        if let cached = persistence.getCachedTalk(catNum) { return cached }
+        guard let e = try? await V2Catalogue.getEpisode(PodcastRules.episodeId(catNum)) else { return nil }
+        let talk = Self.episodeTalk(e, catNum: catNum)
+        persistence.cacheTalk(talk, key: catNum)
+        return talk
+    }
+
+    /// The app's `Talk` for a podcast episode. Pure.
+    nonisolated static func episodeTalk(_ e: PodcastEpisode, catNum: String) -> Talk {
+        Talk(catNum: catNum, title: e.title, speaker: e.speaker, year: Int(e.publishedAt.prefix(4)) ?? 0,
+             durationSeconds: e.durationSeconds, imageUrl: e.imageUrl, audioUrl: e.audioUrl,
+             description: e.description,
+             tracks: [Track(title: e.title, durationSeconds: e.durationSeconds, audioUrl: e.audioUrl)],
+             extrasVersion: 1)
+    }
+
+    /// Episodes of either podcast matching `query`, as rows that play.
+    func searchPodcasts(_ query: String) async throws -> [SearchResult] {
+        try await V2Catalogue.searchPodcasts(query)
     }
 
     func searchSeries(_ query: String) async throws -> [SearchResult] {
@@ -96,6 +123,15 @@ class TalkRepository: ObservableObject {
         let cat = catNum.isEmpty ? V2TalkMapper.catNumFromTranscriptUrl(transcriptUrl) : catNum
         guard let cat, !cat.isEmpty else { throw URLError(.resourceUnavailable) }
         return try await V2Catalogue.getTranscriptText(cat)
+    }
+
+    /// A transcript for the reader (see `V2Catalogue.getTranscriptDoc`).
+    func getTranscriptDoc(textId: String, catNum: String, query: String?) async throws -> TranscriptDoc {
+        try await V2Catalogue.getTranscriptDoc(textId: textId, catNum: catNum, query: query)
+    }
+
+    func searchTexts(_ query: String) async throws -> [TranscriptHit] {
+        try await V2Catalogue.searchTexts(query)
     }
 
     /// Fresh fetch when signed in (saved position, Order-only visibility), cached otherwise.

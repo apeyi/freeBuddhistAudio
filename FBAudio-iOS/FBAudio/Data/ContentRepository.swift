@@ -54,14 +54,24 @@ final class ContentRepository {
     }
 
     /// Load one page of a source. Page 1 of each source is cached for offline use.
-    func getPage(_ source: ContentSource, page: Int, previous: ListPage? = nil) async throws -> ListPage {
-        let key = "page:\(source.encode()):\(page)"
-        if page == 1, let memo = pageMemo[key] { return await applyLanguage(memo) }
+    func getPage(_ source: ContentSource, page: Int, previous: ListPage? = nil, sort: ListSort? = nil) async throws -> ListPage {
+        // The site lists FBA filters by language take the Talk languages setting; the rest are
+        // only thinned here, by FBA's own markers, while English alone is ticked.
+        let serverFiltered = TalkLanguages.appliesTo(Self.listType(source))
+        let languages: [String]?
+        if serverFiltered { languages = await talkLanguagesParam() } else { languages = nil }
+        let sortPart = sort.map { ":\($0.api)" } ?? ""
+        let languagePart = languages.map { ":l=" + $0.joined(separator: ",") } ?? ""
+        let key = "page:\(source.encode()):\(page)" + sortPart + languagePart
+        if page == 1, let memo = pageMemo[key] {
+            if serverFiltered { return memo }
+            return await applyLanguage(memo)
+        }
 
         func fetch() async throws -> ListPage {
             // Catalogue lists, collections, browse listings and series now come
             // from /api/v2 (V2Catalogue), mapped back onto ListPage.
-            try await V2Catalogue.getPage(source, page: page)
+            try await V2Catalogue.getPage(source, page: page, sort: sort, languages: languages)
         }
 
         let result: ListPage
@@ -83,7 +93,25 @@ final class ContentRepository {
         } else {
             result = try await fetch()
         }
+        if serverFiltered { return result }
         return await applyLanguage(result)
+    }
+
+    /// "latest", "popular", ... for a site list (also when reached as `/browse?cat=`); "" otherwise.
+    private static func listType(_ source: ContentSource) -> String {
+        switch source {
+        case .apiCollection(let type, _): return type
+        case .browse(let path): return ContentSource.queryValue("cat", in: path) ?? ""
+        default: return ""
+        }
+    }
+
+    /// The Talk languages setting as the API's `languages` value; nil = every language.
+    func talkLanguagesParam() async -> [String]? {
+        let selected = AppSettings.shared.talkLanguages
+        if selected.isEmpty { return nil }
+        let all = await getLanguages()
+        return TalkLanguages.param(selected, known: Set(all.map { $0.code }))
     }
 
     private func applyLanguage(_ page: ListPage) async -> ListPage {
@@ -134,6 +162,66 @@ final class ContentRepository {
             return fresh
         }
         return cached?.0.items ?? []
+    }
+
+    /// A speaker's series, most recent first, cached like the other lists. Empty on failure.
+    func getSpeakerSeries(_ slug: String) async -> [SearchResult] {
+        guard !slug.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
+        let key = "speaker_series:\(slug)"
+        let cached: (EntryList, Bool)? = await cache.get(key, EntryList.self)
+        if let cached, cached.1 { return cached.0.items }
+        if let fresh = try? await V2Catalogue.getSpeakerSeries(slug) {
+            await cache.put(key, EntryList(items: fresh))
+            return fresh
+        }
+        return cached?.0.items ?? []
+    }
+
+    /// Every curated collection, A to Z (the app's Themes), cached. Empty on failure.
+    func getCollections() async -> [SearchResult] {
+        let cached: (EntryList, Bool)? = await cache.get("collections", EntryList.self)
+        if let cached, cached.1 { return cached.0.items }
+        if let fresh = try? await V2Catalogue.getCollections() {
+            await cache.put("collections", EntryList(items: fresh))
+            return fresh
+        }
+        return cached?.0.items ?? []
+    }
+
+    private struct PodcastList: Codable { let items: [Podcast] }
+    private struct EpisodeList: Codable { let items: [PodcastEpisode] }
+
+    /// FBA's podcasts, cached. Empty on failure.
+    func getPodcasts() async -> [Podcast] {
+        let cached: (PodcastList, Bool)? = await cache.get("podcasts", PodcastList.self)
+        if let cached, cached.1 { return cached.0.items }
+        if let fresh = try? await V2Catalogue.getPodcasts() {
+            await cache.put("podcasts", PodcastList(items: fresh))
+            return fresh
+        }
+        return cached?.0.items ?? []
+    }
+
+    /// A podcast's episodes, newest first. The first page is cached with the other lists.
+    func getEpisodes(_ slug: String, page: Int = 1) async throws -> [PodcastEpisode] {
+        if page > 1 { return try await V2Catalogue.getEpisodes(slug, page: page) }
+        let key = "podcast:\(slug)"
+        let cached: (EpisodeList, Bool)? = await cache.get(key, EpisodeList.self)
+        if let cached, cached.1 { return cached.0.items }
+        do {
+            let fresh = try await V2Catalogue.getEpisodes(slug, page: 1)
+            await cache.put(key, EpisodeList(items: fresh))
+            return fresh
+        } catch {
+            guard let cached else { throw error }
+            return cached.0.items
+        }
+    }
+
+    /// A podcast with its `count` latest episodes; none when they cannot be loaded.
+    func getPodcastRow(_ podcast: Podcast, count: Int) async -> PodcastRow {
+        let episodes = (try? await getEpisodes(podcast.slug)) ?? []
+        return PodcastRow(podcast: podcast, episodes: Array(episodes.prefix(count)))
     }
 
     /// Index entries plus FBA's curated menu entries for the same section (People /

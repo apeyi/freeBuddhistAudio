@@ -21,6 +21,7 @@ class V2CatalogueLiveTest {
         com.dharmachakra.fba_android.api.apis.CatalogueApi(base, client),
         com.dharmachakra.fba_android.api.apis.ServiceApi(base, client),
         com.dharmachakra.fba_android.api.apis.SearchApi(base, client),
+        com.dharmachakra.fba_android.api.apis.PodcastsApi(base, client),
     )
 
     @Test fun latestListMapsToTalks() = runBlocking {

@@ -4,7 +4,7 @@ import SwiftUI
 struct ExploreCollection: Hashable { let title: String; let source: ContentSource }
 
 /// Explore (v1.0 design): Continue listening (new listeners: Start here), New on FBA, Popular,
-/// the Digital Legacy card, Latest series, Speakers, Themes, Talks in other languages, From the
+/// the Digital Legacy card, Latest series, the podcasts (first when followed), Speakers, Themes, Talks in other languages, From the
 /// archive, Places, Support FBA. Rows load on their own. Mirrors Android `ExploreScreen`.
 struct ExploreScreen: View {
     let onItemClick: (SearchResult) -> Void
@@ -14,7 +14,14 @@ struct ExploreScreen: View {
     let onContinueSeeAll: () -> Void
     let onDigitalLegacyClick: () -> Void
     let onDonateClick: () -> Void
+    /// Open a podcast's page (its slug).
+    var onPodcastClick: (String) -> Void = { _ in }
+    /// Play a podcast episode (its player id) in the Now Playing bar.
+    var onPlayEpisode: (String) -> Void = { _ in }
 
+    @ObservedObject private var settings = AppSettings.shared
+    /// The FBA Podcast and Dharmabytes, each with its latest episodes.
+    @State private var podcasts: [PodcastRow] = []
     @State private var recent: [PersistenceManager.RecentlyListened] = []
     @State private var startHere: [ExploreCollection] = []
     @State private var newOnFba: [SearchResult] = []
@@ -79,6 +86,8 @@ struct ExploreScreen: View {
                         }
                     }
                 }
+                // Podcasts followed in this app come first; the others sit after Latest series.
+                podcastRows(followed: true)
                 if !newOnFba.isEmpty {
                     let open = { onSourceClick(.apiCollection("latest", title: "New on FBA"), "New on FBA") }
                     row("New on FBA", subtitle: "Single talks. Series are below.", onSeeAll: open) {
@@ -101,6 +110,7 @@ struct ExploreScreen: View {
                         seeAllTile(108, label: "All series", action: open)
                     }
                 }
+                podcastRows(followed: false)
                 if !speakers.isEmpty {
                     row("Speakers", onSeeAll: { onSourceClick(.apiCollection("speakers", title: "All speakers"), "All speakers") }) {
                         ForEach(speakers) { sp in
@@ -171,9 +181,20 @@ struct ExploreScreen: View {
         .navigationBarHidden(true)
         .onAppear { recent = PersistenceManager.shared.getRecentlyListened() }
         .task { await load() }
+        .task { await loadPodcasts() }
     }
 
     // MARK: - Data
+
+    /// The podcast rows load on their own, like the other rows.
+    private func loadPodcasts() async {
+        let repo = ContentRepository.shared
+        var rows: [PodcastRow] = []
+        for podcast in await repo.getPodcasts() {
+            rows.append(await repo.getPodcastRow(podcast, count: PodcastRules.exploreEpisodes))
+        }
+        podcasts = rows
+    }
 
     private func load() async {
         let repo = ContentRepository.shared
@@ -181,13 +202,13 @@ struct ExploreScreen: View {
         async let latest = try? repo.getPage(.apiCollection("latest", title: ""), page: 1)
         async let pop = try? repo.getPage(.apiCollection("popular", title: ""), page: 1)
         async let series = try? repo.getPage(.apiCollection("series_latest", title: ""), page: 1)
-        async let legacy = try? repo.getPage(.seriesByCatNum("X16"), page: 1)
+        async let legacy = try? repo.getPage(.apiCollection("remastered", title: ""), page: 1)
         async let sections = repo.getHomeSections()
         async let langs = repo.getLanguages()
         newOnFba = Array(talks(await latest).prefix(10))
         popular = Array(talks(await pop).prefix(10))
         latestSeries = Array(((await series)?.items ?? []).prefix(10))
-        remastered = Array(((await legacy)?.items ?? []).prefix(6))
+        remastered = Array(talks(await legacy).prefix(6))
         let s = await sections
         speakers = Array((s["speakers"] ?? []).prefix(10))
         places = Array((s["places"] ?? []).prefix(10))
@@ -246,6 +267,42 @@ struct ExploreScreen: View {
                 cardText(item.title, item.speaker)
             }.frame(width: size)
         }.buttonStyle(.plain)
+    }
+
+    /// The rows of the podcasts that are (or are not) followed in this app.
+    private func podcastRows(followed: Bool) -> some View {
+        let shown = podcasts.filter { settings.followedPodcasts.contains($0.podcast.slug) == followed }
+        return ForEach(shown) { item in podcastRow(item) }
+    }
+
+    /// A podcast's row: the cover ("Follow and listen", opens the podcast page), then its latest episodes, which play.
+    private func podcastRow(_ item: PodcastRow) -> some View {
+        let open = { onPodcastClick(item.podcast.slug) }
+        let tagline: String? = item.podcast.tagline.isEmpty ? nil : item.podcast.tagline
+        return row(item.podcast.title, subtitle: tagline, onSeeAll: open) {
+            Button(action: open) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Artwork(url: item.podcast.imageUrl).frame(width: 150, height: 150).clipShape(RoundedRectangle(cornerRadius: 12))
+                    Text("Follow and listen").font(.subheadline.weight(.medium)).foregroundStyle(page.deep)
+                }.frame(width: 150, alignment: .leading)
+            }.buttonStyle(.plain)
+            ForEach(item.episodes) { episode in episodeCard(episode, cover: item.podcast.imageUrl) }
+        }
+    }
+
+    private func episodeCard(_ episode: PodcastEpisode, cover: String) -> some View {
+        let year = Calendar.current.component(.year, from: Date())
+        let meta = PodcastRules.metaLine(speaker: "", publishedAt: episode.publishedAt,
+                                         length: ListRules.lengthLabel(episode.durationSeconds), currentYear: year)
+        return Button { onPlayEpisode(PodcastRules.talkId(episode.id)) } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Artwork(url: episode.imageUrl.isEmpty ? cover : episode.imageUrl)
+                    .frame(width: 150, height: 150).clipShape(RoundedRectangle(cornerRadius: 12))
+                cardText(episode.title, meta)
+            }.frame(width: 150)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Plays this episode")
     }
 
     private func cardText(_ title: String, _ sub: String) -> some View {

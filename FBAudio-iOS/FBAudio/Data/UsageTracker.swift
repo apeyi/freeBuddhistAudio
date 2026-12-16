@@ -32,6 +32,8 @@ actor UsageTracker {
 
     /// `seconds` more of `catNum` was listened to (wall-clock, while playing).
     func listened(catNum: String, seconds: TimeInterval) async {
+        // The counts are of FBA's talks: podcast episodes are counted by the podcast host.
+        if PodcastRules.isEpisode(catNum) { return }
         guard counter.listened(catNum: catNum, elapsed: seconds, alreadyCounted: counted().contains(catNum)) else { return }
         let now = Date()
         noteActive(now)   // playing from the lock screen also means the app is in use
@@ -42,6 +44,7 @@ actor UsageTracker {
 
     /// `catNum` was played to the end (or marked finished), so the next listen counts again.
     func finished(catNum: String) {
+        if PodcastRules.isEpisode(catNum) { return }
         counter.finished(catNum: catNum)
         saveCounted(counted().filter { $0 != catNum })
     }
