@@ -3,6 +3,10 @@ package com.dharmachakra.fba_android
 import com.dharmachakra.fba_android.ui.components.formatDuration
 import com.dharmachakra.fba_android.ui.components.formatFileSize
 import com.dharmachakra.fba_android.ui.components.safeFraction
+import com.dharmachakra.fba_android.api.infrastructure.ClientException
+import com.dharmachakra.fba_android.api.infrastructure.ServerException
+import com.dharmachakra.fba_android.ui.friendlyError
+import com.dharmachakra.fba_android.ui.httpErrorMessage
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -47,9 +51,24 @@ class HelpersTest {
     }
 
     @Test
+    fun `server errors are worded for a listener`() {
+        assertEquals("Free Buddhist Audio is busy just now. Please try again in a moment.", httpErrorMessage(429))
+        assertEquals("Free Buddhist Audio isn't responding just now. Please try again in a moment.", httpErrorMessage(503))
+        assertEquals("We couldn't find that on Free Buddhist Audio.", httpErrorMessage(404))
+        assertEquals("Something went wrong. Please try again.", httpErrorMessage(400))
+        // The API client's errors never show their own technical message.
+        assertEquals(httpErrorMessage(500), friendlyError(ServerException("Server error : 500 Internal Server Error", 500)))
+        assertEquals(httpErrorMessage(404), friendlyError(ClientException("Client error : 404 Not Found", 404)))
+        assertEquals("Connection error", friendlyError(java.net.UnknownHostException("www.freebuddhistaudio.com")))
+    }
+
+    @Test
     fun `formatFileSize various sizes`() {
         assertEquals("", formatFileSize(0))
         assertEquals("512 B", formatFileSize(512))
+        // Decimal units, the same as My FBA's "1 talk · 86 MB" for the same download.
+        assertEquals("86.3 MB", formatFileSize(86_300_000))
+        assertEquals("1.50 GB", formatFileSize(1_500_000_000))
         assertTrue(formatFileSize(1500).contains("KB"))
         assertTrue(formatFileSize(1_500_000).contains("MB"))
         assertTrue(formatFileSize(1_500_000_000).contains("GB"))

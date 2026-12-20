@@ -165,29 +165,6 @@ struct DetailScreen: View {
             .padding(.bottom, 24)
         }
         .miniPlayerClearance()
-        .confirmationDialog(talk.title, isPresented: $showMore, titleVisibility: .visible) {
-            let saved = downloadManager.downloads[catNum]?.status == .complete
-            if !talk.transcriptUrl.isEmpty && !saved {
-                Button("Download transcript") {
-                    if canDownload { downloadManager.startTranscriptDownload(talk: talk) } else { onJoinClick() }
-                }
-            }
-            Button("Copy link") { UIPasteboard.general.string = Self.talkURL(catNum).absoluteString }
-            if !talk.series.isEmpty {
-                Button("Go to series") { onSeriesClick(talk.seriesHref.isEmpty ? talk.series : talk.seriesHref) }
-            }
-            if !talk.speaker.isEmpty { Button("Go to speaker") { onSpeakerClick(talk.speaker) } }
-            Button("Report a problem") { showReport = true }
-            Button("Cancel", role: .cancel) {}
-        }
-        .confirmationDialog("Report a problem", isPresented: $showReport, titleVisibility: .visible) {
-            ForEach(ReportProblem.reasons, id: \.self) { reason in
-                Button(reason) { report(reason, talk: talk) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("\(talk.title) · \(talk.speaker)")
-        }
     }
 
     private func toolRow(_ talk: Talk) -> some View {
@@ -212,6 +189,29 @@ struct DetailScreen: View {
             .buttonStyle(.plain)
             Spacer(minLength: 0)
             ToolCircle("More", systemImage: "ellipsis", accessibilityText: "More options") { showMore = true }
+                .confirmationDialog(talk.title, isPresented: $showMore, titleVisibility: .visible) {
+                    let saved = downloadManager.downloads[catNum]?.status == .complete
+                    if !talk.transcriptUrl.isEmpty && !saved {
+                        Button("Download transcript") {
+                            if canDownload { downloadManager.startTranscriptDownload(talk: talk) } else { onJoinClick() }
+                        }
+                    }
+                    Button("Copy link") { UIPasteboard.general.string = Self.talkURL(catNum).absoluteString }
+                    if !talk.series.isEmpty {
+                        Button("Go to series") { onSeriesClick(talk.seriesHref.isEmpty ? talk.series : talk.seriesHref) }
+                    }
+                    if !talk.speaker.isEmpty { Button("Go to speaker") { onSpeakerClick(talk.speaker) } }
+                    Button("Report a problem") { showReport = true }
+                    Button("Cancel", role: .cancel) {}
+                }
+                .confirmationDialog("Report a problem", isPresented: $showReport, titleVisibility: .visible) {
+                    ForEach(ReportProblem.reasons, id: \.self) { reason in
+                        Button(reason) { report(reason, talk: talk) }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("\(talk.title) · \(talk.speaker)")
+                }
         }
         .padding(.top, 4)
     }

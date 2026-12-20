@@ -32,6 +32,8 @@ final class AuthRepository: ObservableObject {
 
     @Published private(set) var state = AuthState()
     @Published private(set) var signInStatus: SignInStatus = .idle
+    /// Why the last sign-in stopped, in technical words. Shown in debug builds only.
+    @Published private(set) var signInDetail: String?
     var isLoggedIn: Bool { state.loggedIn }
 
     private let defaults = UserDefaults.standard
@@ -56,7 +58,9 @@ final class AuthRepository: ObservableObject {
             return
         }
         signInStatus = .inProgress
-        switch await V2Auth.shared.signIn() {
+        let outcome = await V2Auth.shared.signIn()
+        signInDetail = await V2Auth.shared.lastSignInError
+        switch outcome {
         case .ok:
             state = AuthState(loggedIn: true, checking: true)
             await refresh()
@@ -64,6 +68,10 @@ final class AuthRepository: ObservableObject {
             signInStatus = .idle
         case .cancelled:
             signInStatus = .idle
+        case .unavailable:
+            // iOS has not linked the app to FBA's website yet (it checks after an install),
+            // so it will not open the sign-in page. Saying nothing looked like a dead button.
+            signInStatus = .failed("Signing in isn't ready on this iPhone yet. Please try again in a little while.")
         case .network:
             signInStatus = .failed("Couldn't finish signing in. Check your connection and try again.")
         case .rejected:

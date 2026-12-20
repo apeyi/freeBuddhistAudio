@@ -13,6 +13,14 @@ final class V2AuthTests: XCTestCase {
                        "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
     }
 
+    /// Closing the sheet says nothing; iOS refusing to show it gets a message.
+    func testSheetRefusedOnlyWhenIosGivesAReason() {
+        XCTAssertFalse(Pkce.sheetWasRefused(failureReason: nil))
+        XCTAssertFalse(Pkce.sheetWasRefused(failureReason: "  "))
+        XCTAssertTrue(Pkce.sheetWasRefused(failureReason:
+            "Application with identifier com.dharmachakra.fba is not associated with domain www.freebuddhistaudio.com."))
+    }
+
     func testVerifierIsUrlSafeAndLongEnough() {
         let v = Pkce.randomURLSafe(bytes: 64)
         XCTAssertTrue((43...128).contains(v.count))            // RFC 7636 4.1

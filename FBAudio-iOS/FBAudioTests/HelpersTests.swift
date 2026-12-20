@@ -40,8 +40,23 @@ final class HelpersTests: XCTestCase {
     func testFormatFileSize() {
         XCTAssertEqual(formatFileSize(0), "")
         XCTAssertEqual(formatFileSize(512), "512 B")
+        // Decimal units, the same as My FBA's "1 talk · 86 MB" for the same download.
+        XCTAssertEqual(formatFileSize(86_300_000), "86.3 MB")
+        XCTAssertEqual(formatFileSize(1_500_000_000), "1.50 GB")
         XCTAssertTrue(formatFileSize(1500).contains("KB"))
         XCTAssertTrue(formatFileSize(1_500_000).contains("MB"))
         XCTAssertTrue(formatFileSize(1_500_000_000).contains("GB"))
+    }
+
+    func testServerErrorsAreWordedForAListener() {
+        XCTAssertEqual(httpErrorMessage(429), "Free Buddhist Audio is busy just now. Please try again in a moment.")
+        XCTAssertEqual(httpErrorMessage(503), "Free Buddhist Audio isn't responding just now. Please try again in a moment.")
+        XCTAssertEqual(httpErrorMessage(404), "We couldn't find that on Free Buddhist Audio.")
+        XCTAssertEqual(httpErrorMessage(400), "Something went wrong. Please try again.")
+        // The API client's errors never show their own technical description.
+        let refused = ErrorResponse.error(500, nil, nil, DecodableRequestBuilderError.unsuccessfulHTTPStatusCode)
+        XCTAssertEqual(friendlyError(refused), httpErrorMessage(500))
+        let offline = ErrorResponse.error(-1, nil, nil, URLError(.notConnectedToInternet))
+        XCTAssertEqual(friendlyError(offline), "Connection error. Check your internet.")
     }
 }

@@ -29,7 +29,16 @@ struct LoginScreen: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(auth.signInStatus == .inProgress)
+                    .accessibilityIdentifier("signIn.start")   // for the UI tests
                     .padding(.top, 12)
+
+                    #if DEBUG
+                    // Debug builds say why a sign-in stopped (the simulator cannot finish one).
+                    if let detail = auth.signInDetail {
+                        Text(detail).font(.caption2).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("signIn.detail")
+                    }
+                    #endif
 
                     Link("Forgot your details?", destination: AuthRepository.forgotDetailsURL)
                         .font(.footnote)

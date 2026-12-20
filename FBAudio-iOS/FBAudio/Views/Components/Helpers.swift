@@ -30,15 +30,32 @@ func formatDuration(_ seconds: Int) -> String {
     return String(format: "%d:%02d", m, s)
 }
 
+/// Decimal units, as the iPhone's own storage screens use and as `MyFbaRules.formatBytes` does:
+/// the same download must not read "86 MB" on My FBA and "82.3 MB" on the Downloads screen.
 func formatFileSize(_ bytes: Int64) -> String {
     if bytes <= 0 { return "" }
-    if bytes < 1024 { return "\(bytes) B" }
-    if bytes < 1024 * 1024 { return String(format: "%.1f KB", Double(bytes) / 1024) }
-    if bytes < 1024 * 1024 * 1024 { return String(format: "%.1f MB", Double(bytes) / (1024 * 1024)) }
-    return String(format: "%.2f GB", Double(bytes) / (1024 * 1024 * 1024))
+    if bytes < 1000 { return "\(bytes) B" }
+    if bytes < 1_000_000 { return String(format: "%.1f KB", Double(bytes) / 1e3) }
+    if bytes < 1_000_000_000 { return String(format: "%.1f MB", Double(bytes) / 1e6) }
+    return String(format: "%.2f GB", Double(bytes) / 1e9)
+}
+
+/// What to say when FBA's server answers with an error status. Mirrors Android `httpErrorMessage`.
+func httpErrorMessage(_ status: Int) -> String {
+    switch status {
+    case 404, 410: return "We couldn't find that on Free Buddhist Audio."
+    case 429: return "Free Buddhist Audio is busy just now. Please try again in a moment."
+    case 500...599: return "Free Buddhist Audio isn't responding just now. Please try again in a moment."
+    default: return "Something went wrong. Please try again."
+    }
 }
 
 func friendlyError(_ error: Error) -> String {
+    // The API client wraps everything: a status the server sent, or the network error underneath.
+    if case ErrorResponse.error(let status, _, _, let underlying) = error {
+        if underlying is URLError { return "Connection error. Check your internet." }
+        return httpErrorMessage(status)
+    }
     let desc = error.localizedDescription.lowercased()
     if desc.contains("timeout") || desc.contains("connect") || desc.contains("host") {
         return "Connection error. Check your internet."

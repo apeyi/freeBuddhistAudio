@@ -100,6 +100,7 @@ struct MyFbaScreen: View {
         .background(Color.white)
         .miniPlayerClearance()
         .navigationBarHidden(true)
+        .statusBarScrim()
         .onAppear { refresh() }
         .onChange(of: scenePhase) { phase in if phase == .active { refresh() } }
         .onChange(of: auth.state.loggedIn) { _ in refresh() }
@@ -259,6 +260,7 @@ struct MyFbaScreen: View {
         }
         .padding(.horizontal, 24)
         .presentationDetents([.medium])
+        .opaqueSheet(FbaColors.white)
         .presentationDragIndicator(.visible)
     }
 

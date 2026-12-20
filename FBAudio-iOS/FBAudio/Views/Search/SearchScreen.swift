@@ -96,6 +96,7 @@ struct SearchScreen: View {
         .scrollDismissesKeyboard(.interactively)
         .miniPlayerClearance()
         .navigationBarHidden(true)
+        .statusBarScrim()
         // Who is signed in decides whether seminar transcripts are searched, so the results
         // follow the account.
         .onChange(of: accountKey) { _ in

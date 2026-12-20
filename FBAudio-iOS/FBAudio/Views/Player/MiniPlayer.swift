@@ -21,6 +21,7 @@ struct MiniPlayer: View {
                         .font(.subheadline.weight(.medium))     // 15 Medium
                         .foregroundStyle(FbaColors.black)
                         .lineLimit(1)
+                        .accessibilityIdentifier("miniPlayer.title")   // for the UI tests
                     Text(player.continueListeningLabel ?? talk.speaker)
                         .font(.footnote)                         // 13
                         .foregroundStyle(FbaColors.meta)
@@ -35,6 +36,7 @@ struct MiniPlayer: View {
                         .frame(width: FbaDimens.minTouch, height: FbaDimens.minTouch)
                 }
                 .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
+                .accessibilityIdentifier("miniPlayer.playPause")   // for the UI tests
             }
             .padding(.leading, 10)
             .padding(.trailing, 4)

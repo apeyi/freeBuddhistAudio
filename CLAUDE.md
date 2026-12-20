@@ -68,6 +68,8 @@ Release signing uses `local.properties` (RELEASE_STORE_FILE, RELEASE_STORE_PASSW
 
 iOS is built via Codemagic CI (`codemagic.yaml`). The workflow generates an Xcode project with XcodeGen, builds for the iOS Simulator, and exports a `FBAudio-simulator.zip` artifact. Source-of-truth project is defined in `FBAudio-iOS/project.yml`.
 
+**Hands-on UI tests (iOS)**: `FBAudio-iOS/FBAudioUITests/HandsOnTests.swift` taps through the app in a simulator against the live API (playback, Up next, podcasts, the reader and Read aloud, search, settings, the sign-in page, downloads) and saves a screenshot plus the accessibility tree at each step. They have their own scheme (`FBAudioUITests`), so `-scheme FBAudio` still runs only the unit tests. Run them with the GitHub workflow `ios-ui.yml` ("Run workflow", or push a branch named `ci/ios-ui*`); the screenshots are the run's artifact (`gh run download`). GitHub's Mac runners are free for this public repo and start at once, unlike Codemagic's queue.
+
 Local build (requires macOS + Xcode):
 ```bash
 cd FBAudio-iOS

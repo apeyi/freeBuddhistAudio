@@ -39,7 +39,7 @@ private enum BearerRetry {
                     case .rejected:
                         TokenStore.shared.clear(notify: true)   // the session is over
                         completion(result)
-                    case .network, .cancelled:
+                    case .network, .cancelled, .unavailable:
                         completion(result)
                     }
                 }

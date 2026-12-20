@@ -59,6 +59,13 @@ enum Pkce {
         guard let code = value("code"), !code.isEmpty else { return .rejected("no code") }
         return .code(code)
     }
+
+    /// iOS reports both "the listener closed the sign-in sheet" and "iOS would not show it"
+    /// (the phone has not yet linked this app to FBA's website) as the same cancel code. Only
+    /// the second comes with a reason, and only the second deserves a message.
+    static func sheetWasRefused(failureReason: String?) -> Bool {
+        !(failureReason ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 }
 
 /// How long to back off after a 429. Pure; mirrors Android's `RetryAfter`.

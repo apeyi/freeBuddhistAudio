@@ -61,6 +61,7 @@ struct HomeScreen: View {
         }
         .miniPlayerClearance()
         .navigationBarHidden(true)
+        .statusBarScrim()
         .task {
             async let legacy = ContentRepository.shared.getDigitalLegacy()
             async let posts = ContentRepository.shared.getFeatured()

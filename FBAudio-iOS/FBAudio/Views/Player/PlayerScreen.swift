@@ -360,6 +360,7 @@ struct PlayerScreen: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showMore = false } } }
         }
         .presentationDetents([.medium, .large])
+        .opaqueSheet()
         .preferredColorScheme(.light)
     }
 
@@ -392,6 +393,7 @@ struct PlayerScreen: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showTracks = false } } }
         }
         .presentationDetents([.medium, .large])   // opens at half height, drag up for all
+        .opaqueSheet(FbaColors.white)
         .preferredColorScheme(.light)
     }
 
@@ -484,6 +486,7 @@ private struct ChoiceSheet<T: Equatable>: View {
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium])
+        .opaqueSheet()
         .preferredColorScheme(.light)
     }
 }

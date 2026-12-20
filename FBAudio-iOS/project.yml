@@ -70,3 +70,36 @@ targets:
       - target: FBAudio
     settings:
       SWIFT_VERSION: "5.9"
+
+  # Hands-on checks that tap through the app in a simulator (see .github/workflows/ios-ui.yml).
+  FBAudioUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - FBAudioUITests
+    dependencies:
+      - target: FBAudio
+    settings:
+      SWIFT_VERSION: "5.9"
+      GENERATE_INFOPLIST_FILE: YES
+      TEST_TARGET_NAME: FBAudio
+
+# Explicit schemes, so that `-scheme FBAudio` tests only the unit tests and the slow,
+# network-dependent UI tests run only when asked for.
+schemes:
+  FBAudio:
+    build:
+      targets:
+        FBAudio: all
+        FBAudioTests: [test]
+    test:
+      targets:
+        - FBAudioTests
+  FBAudioUITests:
+    build:
+      targets:
+        FBAudio: all
+        FBAudioUITests: [test]
+    test:
+      targets:
+        - FBAudioUITests

@@ -11,7 +11,12 @@ import UIKit
 actor V2Auth {
     static let shared = V2Auth()
 
-    enum Outcome { case ok, rejected, network, cancelled }
+    /// `unavailable`: iOS would not show the sign-in sheet at all.
+    enum Outcome { case ok, rejected, network, cancelled, unavailable }
+
+    /// The technical reason the last sign-in stopped, for debug builds (the sign-in sheet shows
+    /// it under the message) and bug reports. Nil after a sign-in that worked.
+    private(set) var lastSignInError: String?
 
     /// The HTTPS callback the server requires only exists from iOS 17.4.
     static var isSupported: Bool {
@@ -26,15 +31,22 @@ actor V2Auth {
         let state = Pkce.randomURLSafe(bytes: 16)
         guard let url = Pkce.authorizeURL(clientId: ApiConfig.clientKey, verifier: verifier, state: state) else { return .rejected }
 
+        lastSignInError = nil
         let callback: URL
         do {
             callback = try await WebSignIn.run(url)
         } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
-            return .cancelled
+            lastSignInError = "browser sheet closed: \(e as NSError)"
+            let reason = (e as NSError).userInfo[NSLocalizedFailureReasonErrorKey] as? String
+            return Pkce.sheetWasRefused(failureReason: reason) ? .unavailable : .cancelled
         } catch {
+            lastSignInError = "browser sheet failed: \(error as NSError)"
             return .network
         }
-        guard case .code(let code) = Pkce.parseRedirect(callback, expectedState: state) else { return .rejected }
+        guard case .code(let code) = Pkce.parseRedirect(callback, expectedState: state) else {
+            lastSignInError = "unexpected return link"
+            return .rejected
+        }
         do {
             let t = try await AuthAPI.token(grantType: .authorizationCode, code: code, codeVerifier: verifier,
                                             redirectUri: Pkce.redirectURI, clientId: ApiConfig.clientKey,
@@ -42,6 +54,7 @@ actor V2Auth {
             TokenStore.shared.save(accessToken: t.accessToken, refreshToken: t.refreshToken)
             return .ok
         } catch {
+            lastSignInError = "token exchange failed: \(error)"
             return Self.refused(error) ? .rejected : .network
         }
     }

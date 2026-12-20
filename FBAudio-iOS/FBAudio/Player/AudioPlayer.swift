@@ -198,6 +198,9 @@ class AudioPlayer: ObservableObject {
         activateSession()
         player?.play()
         player?.rate = playbackSpeed
+        // Playing now, so the bar shows the speaker, not "Continue listening", and lists mark
+        // the talk as "Playing".
+        playedThisSession = true
         updateNowPlayingInfo()
     }
 
@@ -232,6 +235,9 @@ class AudioPlayer: ObservableObject {
         activateSession()
         player?.play()
         player?.rate = playbackSpeed
+        // Started from a page or a track row, not only from the bar's own play button: the bar
+        // shows the speaker from now on, and lists mark the talk as "Playing".
+        playedThisSession = true
         updateNowPlayingInfo()
     }
 

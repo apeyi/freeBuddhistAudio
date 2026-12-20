@@ -23,8 +23,8 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      # No SDK setup step: GitHub's Ubuntu image ships the Android SDK (ANDROID_HOME is set and
+      # the licences are accepted), and the setup action stopped working on ubuntu-26.04.
 
       - name: Build
         working-directory: FBAudio-Android

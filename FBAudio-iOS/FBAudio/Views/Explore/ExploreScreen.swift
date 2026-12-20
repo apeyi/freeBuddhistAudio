@@ -179,6 +179,7 @@ struct ExploreScreen: View {
         }
         .miniPlayerClearance()
         .navigationBarHidden(true)
+        .statusBarScrim()
         .onAppear { recent = PersistenceManager.shared.getRecentlyListened() }
         .onReceive(NotificationCenter.default.publisher(for: CloudSync.historyChangedNotification)) { _ in
             recent = PersistenceManager.shared.getRecentlyListened()

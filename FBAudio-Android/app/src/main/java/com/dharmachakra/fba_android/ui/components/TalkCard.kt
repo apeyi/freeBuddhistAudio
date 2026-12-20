@@ -101,12 +101,14 @@ fun formatDuration(seconds: Int): String {
     else "%d:%02d".format(m, s)
 }
 
+/** Decimal units, as the phone's own storage screens use and as `MyFbaRules.formatBytes` does:
+ *  the same download must not read "86 MB" on My FBA and "82.3 MB" on the Downloads screen. */
 fun formatFileSize(bytes: Long): String {
     return when {
         bytes <= 0 -> ""
-        bytes < 1024 -> "$bytes B"
-        bytes < 1024 * 1024 -> "%.1f KB".format(bytes / 1024.0)
-        bytes < 1024 * 1024 * 1024 -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
-        else -> "%.2f GB".format(bytes / (1024.0 * 1024.0 * 1024.0))
+        bytes < 1000 -> "$bytes B"
+        bytes < 1_000_000 -> "%.1f KB".format(java.util.Locale.UK, bytes / 1e3)
+        bytes < 1_000_000_000 -> "%.1f MB".format(java.util.Locale.UK, bytes / 1e6)
+        else -> "%.2f GB".format(java.util.Locale.UK, bytes / 1e9)
     }
 }

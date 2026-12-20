@@ -88,11 +88,6 @@ struct ListScreen: View {
         .task { await load() }
         .onAppear(perform: loadSaved)
         .onChange(of: player.isPlaying) { _ in loadSaved() }
-        .confirmationDialog(title, isPresented: $showMore) {
-            Button("Copy link") { UIPasteboard.general.string = seriesURL.absoluteString }
-            if let speaker = page?.speaker, !speaker.isEmpty { Button("Go to speaker") { onSpeakerClick(speaker) } }
-            Button("Cancel", role: .cancel) {}
-        }
     }
 
     // MARK: - Rows
@@ -359,6 +354,11 @@ struct ListScreen: View {
                     .buttonStyle(.plain)
                     Spacer(minLength: 0)
                     ToolCircle("More", systemImage: "ellipsis", accessibilityText: "More options") { showMore = true }
+                        .confirmationDialog(title, isPresented: $showMore) {
+                            Button("Copy link") { UIPasteboard.general.string = seriesURL.absoluteString }
+                            if let speaker = page?.speaker, !speaker.isEmpty { Button("Go to speaker") { onSpeakerClick(speaker) } }
+                            Button("Cancel", role: .cancel) {}
+                        }
                 }
                 .padding(.top, 4)
             }

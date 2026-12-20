@@ -78,6 +78,33 @@ struct ToolIcon: View {
     }
 }
 
+extension View {
+    /// An opaque sheet. From iOS 26 a part-height sheet is see-through glass, which leaves the
+    /// player's artwork and controls showing through the choices.
+    @ViewBuilder
+    func opaqueSheet(_ color: Color = Color(.systemGroupedBackground)) -> some View {
+        if #available(iOS 16.4, *) { presentationBackground(color) } else { self }
+    }
+}
+
+extension View {
+    /// For the pages that hide the navigation bar (the four tabs' first pages): keeps scrolled
+    /// content clear of the clock and battery by filling the status bar area with the page's
+    /// white, with a short fade below it. Android's opaque status bar does the same.
+    func statusBarScrim() -> some View {
+        safeAreaInset(edge: .top, spacing: 0) {
+            Color.clear.frame(height: 0)
+                .background(FbaColors.white)   // a background reaches into the safe area above
+                .overlay(alignment: .top) {
+                    LinearGradient(colors: [FbaColors.white, FbaColors.white.opacity(0)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: 12)
+                        .allowsHitTesting(false)
+                }
+        }
+    }
+}
+
 /// Filter chip (search categories, list sort order): a grey pill; selected = page tint with
 /// page-colour text. Mirrors Android `FbaChip`.
 struct FbaChip: View {
