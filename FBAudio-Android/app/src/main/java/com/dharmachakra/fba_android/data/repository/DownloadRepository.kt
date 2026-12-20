@@ -140,6 +140,13 @@ class DownloadRepository @Inject constructor(
                 downloadDao.updateStatus(download.catNum, DownloadStatus.FAILED)
             }
         }
+        // After a restore from a backup the records are back but the audio is not.
+        val gone = com.dharmachakra.fba_android.download.DownloadRules.orphaned(
+            downloadDao.getAllDownloadsOnce(),
+            transcriptPath = { DownloadWorker.transcriptFilePath(context, it) },
+            exists = { java.io.File(it).exists() },
+        )
+        for (download in gone) downloadDao.delete(download.catNum)
     }
 
     suspend fun deleteAllDownloads() {

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What Android's backup to the listener's own Google account leaves out (Android 11 and
+  earlier; Android 12+ reads data_extraction_rules.xml, which must say the same).
+  Everything else travels: settings, Recently listened and the place in each talk.
+-->
+<full-backup-content>
+    <!-- Sign-in: the tokens are encrypted with a key that never leaves this phone. -->
+    <exclude domain="sharedpref" path="v2_auth.xml" />
+    <exclude domain="sharedpref" path="auth_profile.xml" />
+    <!-- The anonymous usage counts belong to this installation, not to the listener. -->
+    <exclude domain="sharedpref" path="usage_counts.xml" />
+    <!-- Audio can be downloaded again, and one talk is bigger than the 25 MB a backup may hold. -->
+    <exclude domain="file" path="downloads" />
+    <exclude domain="file" path="content_cache" />
+    <exclude domain="file" path="crash_logs" />
+</full-backup-content>

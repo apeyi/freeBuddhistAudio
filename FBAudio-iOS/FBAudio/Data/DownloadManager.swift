@@ -46,8 +46,33 @@ class DownloadManager: ObservableObject {
 
     init() {
         try? FileManager.default.createDirectory(at: downloadsDir, withIntermediateDirectories: true)
+        keepDownloadsOutOfBackups()
         loadSavedDownloads()
+        dropRecordsWithoutFiles()
         cleanupOrphanedFiles()
+    }
+
+    /// Audio can be downloaded again, so it must not fill the listener's iCloud or computer
+    /// backup (Apple's data storage rules say the same). The records are small and do travel.
+    private func keepDownloadsOutOfBackups() {
+        var dir = downloadsDir
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? dir.setResourceValues(values)
+    }
+
+    /// After a restore from a backup the records are back but the audio is not.
+    private func dropRecordsWithoutFiles() {
+        let finished = downloads.values.filter { $0.status == .complete }.map {
+            DownloadRules.Finished(
+                catNum: $0.catNum,
+                requiredFile: ($0.transcriptOnly ? transcriptFilePath(catNum: $0.catNum)
+                                                 : trackFilePath(catNum: $0.catNum, trackIndex: 0)).path)
+        }
+        let gone = DownloadRules.orphaned(finished) { FileManager.default.fileExists(atPath: $0) }
+        guard !gone.isEmpty else { return }
+        for catNum in gone { downloads[catNum] = nil }
+        saveDownloads()
     }
 
     /// Remove track/transcript files whose download never completed (e.g. the app

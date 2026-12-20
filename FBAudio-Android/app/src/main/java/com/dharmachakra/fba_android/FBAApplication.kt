@@ -37,7 +37,8 @@ class FBAApplication : Application(), Configuration.Provider {
             uploadUnsentCrashLogs()
         }
         // Repair download rows orphaned by crashes/process death (status says
-        // "downloading" but no worker exists) so they show Retry instead of 0%.
+        // "downloading" but no worker exists) so they show Retry instead of 0%, and drop
+        // rows whose audio is gone (a restore from a backup).
         appScope.launch {
             try {
                 downloadRepository.get().reconcileStaleDownloads()

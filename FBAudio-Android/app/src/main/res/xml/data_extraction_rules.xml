@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+: what a backup to the listener's own Google account, and a phone-to-phone
+  transfer, leave out. Keep in step with backup_rules.xml (Android 11 and earlier).
+  Everything else travels: settings, Recently listened and the place in each talk.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="v2_auth.xml" />
+        <exclude domain="sharedpref" path="auth_profile.xml" />
+        <exclude domain="sharedpref" path="usage_counts.xml" />
+        <exclude domain="file" path="downloads" />
+        <exclude domain="file" path="content_cache" />
+        <exclude domain="file" path="crash_logs" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="v2_auth.xml" />
+        <exclude domain="sharedpref" path="auth_profile.xml" />
+        <exclude domain="sharedpref" path="usage_counts.xml" />
+        <exclude domain="file" path="downloads" />
+        <exclude domain="file" path="content_cache" />
+        <exclude domain="file" path="crash_logs" />
+    </device-transfer>
+</data-extraction-rules>
