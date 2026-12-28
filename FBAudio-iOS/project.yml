@@ -36,6 +36,8 @@ targets:
         com.apple.developer.associated-domains:
           - applinks:www.freebuddhistaudio.com
           - webcredentials:www.freebuddhistaudio.com
+        # Listening history and a few preferences in the listener's own iCloud (CloudSync).
+        com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(CFBundleIdentifier)
     info:
       path: FBAudio/Resources/Info.plist
       properties:

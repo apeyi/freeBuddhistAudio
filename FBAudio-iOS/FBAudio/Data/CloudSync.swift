@@ -8,7 +8,7 @@ import Foundation
 /// "Play the next talk automatically", the podcasts followed in the app and the remastered or
 /// original choice per talk. Not synced: downloads, Wi-Fi only downloads, the reader's text size.
 ///
-/// Needs the iCloud key-value entitlement (`FeatureFlags.iCloudSync`); without it the store
+/// Needs the iCloud key-value entitlement (`project.yml`); without it the store
 /// only keeps a copy on the phone and nothing here does any harm. Rules in `CloudSyncRules`.
 @MainActor
 final class CloudSync {

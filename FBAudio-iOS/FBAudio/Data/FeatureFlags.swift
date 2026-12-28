@@ -13,8 +13,7 @@ enum FeatureFlags {
     static let orderTalks = false
 
     /// Sync listening history and a few preferences with the listener's iCloud (`CloudSync`).
-    /// iOS only. Off until the iCloud capability is enabled on the App ID and the key-value
-    /// entitlement is in `project.yml` (steps in docs/TODO.md): the code is built and its
-    /// rules are tested, but it has never run against iCloud.
-    static let iCloudSync = false
+    /// iOS only. Uses the iCloud key-value entitlement in `project.yml`; without an iCloud account
+    /// on the phone it does nothing.
+    static let iCloudSync = true
 }

@@ -35,19 +35,14 @@ signing key and our upload key) and `/.well-known/apple-app-site-association`; A
 Store's front page instead of the app's own page. Before the public release, copy the number from
 App Store Connect > the app > App Information > "Apple ID" into it.
 
-## iCloud sync (iOS): switch it on
+## iCloud sync (iOS): check it on real devices
 
-**Status:** built behind `FeatureFlags.iCloudSync` (off). Listening history and four
-preferences (talk languages, autoplay, followed podcasts, remastered choice per talk) sync
-through the iCloud key-value store (`CloudSync`, rules in `CloudSyncRules`, unit-tested).
-It has never run against iCloud: the simulator builds in CI are unsigned.
+**Status:** switched on (`FeatureFlags.iCloudSync`, entitlement in `project.yml`, capability on the
+App ID). Listening history and four preferences (talk languages, autoplay, followed podcasts,
+remastered choice per talk) sync through the iCloud key-value store (`CloudSync`, rules in
+`CloudSyncRules`, unit-tested). It has never run against iCloud: the simulator has no account.
 
-1. **Apple:** Account Holder enables *iCloud* on the `com.dharmachakra.fba` App ID
-   (Key-value storage only; no CloudKit container is needed).
-2. Add to the `entitlements.properties` of the FBAudio target in `FBAudio-iOS/project.yml`:
-   `com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(CFBundleIdentifier)`
-3. Set `FeatureFlags.iCloudSync = true` and build via `ios-testflight` (the workflow fetches a
-   fresh App Store profile, which then carries the entitlement).
-4. Verify on two devices with the same Apple ID: play a talk on one, open My FBA on the
-   other within a minute or so; toggle a Talk language; "Clear listening history" on one
-   empties the other. Also delete and reinstall the app: the history comes back.
+On two devices with the same Apple ID and a TestFlight build: play a talk on one, open My FBA on
+the other within a minute or so; toggle a Talk language; "Clear listening history" on one empties
+the other. Also delete and reinstall the app: the history comes back. If the signed build fails on
+the entitlement, the App Store profile is older than the capability and must be fetched again.
