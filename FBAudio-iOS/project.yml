@@ -38,6 +38,8 @@ targets:
           - webcredentials:www.freebuddhistaudio.com
         # Listening history and a few preferences in the listener's own iCloud (CloudSync).
         com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(CFBundleIdentifier)
+        # The app in the car (CarPlaySceneDelegate). Granted by Apple to FBA's account.
+        com.apple.developer.carplay-audio: true
     info:
       path: FBAudio/Resources/Info.plist
       properties:
@@ -47,6 +49,14 @@ targets:
         UIBackgroundModes:
           - audio
         UILaunchScreen: {}
+        # SwiftUI looks after the app's own window; only the car's screen is named here.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            CPTemplateApplicationSceneSessionRoleApplication:
+              - UISceneClassName: CPTemplateApplicationScene
+                UISceneConfigurationName: CarPlay
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).CarPlaySceneDelegate
         # Required by App Store upload (error 90474): a Universal app must
         # declare orientations, and iPad needs all four for multitasking.
         UISupportedInterfaceOrientations:

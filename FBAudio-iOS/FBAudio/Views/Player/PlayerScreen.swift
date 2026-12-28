@@ -29,7 +29,7 @@ struct PlayerScreen: View {
     var onDonateClick: () -> Void = {}
     var onPlayingFromClick: (Int) -> Void = { _ in }
 
-    private static let speeds: [Float] = [0.75, 1, 1.25, 1.5, 1.75, 2]
+    private static let speeds = CarPlayRules.speeds
     private let white72 = Color.white.opacity(0.72)
     private let white88 = Color.white.opacity(0.88)
 
