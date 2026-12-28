@@ -12,6 +12,7 @@ plugins {
 val generateSharedData by tasks.registering(GenerateSharedData::class) {
     sharedDataDir = rootProject.file("../fbaudio-shared")
     outputDir = file("${project.buildDir}/generated/shared")
+    assetsDir = file("${project.buildDir}/generated/shared-assets")
 }
 
 val fbaLocalProps = Properties().apply {
@@ -90,11 +91,14 @@ android {
 
     sourceSets["main"].java.srcDir("${project.buildDir}/generated/shared")
     sourceSets["main"].res.srcDir("${project.buildDir}/generated/shared-res")
+    sourceSets["main"].assets.srcDir("${project.buildDir}/generated/shared-assets")
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
     dependsOn(generateSharedData)
 }
+// The generated images and assets are merged by tasks that don't wait for Kotlin.
+tasks.named("preBuild") { dependsOn(generateSharedData) }
 
 dependencies {
     // Compose BOM

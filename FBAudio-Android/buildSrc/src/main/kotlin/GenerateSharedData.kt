@@ -13,6 +13,10 @@ open class GenerateSharedData : DefaultTask() {
     @OutputDirectory
     var outputDir: File = project.layout.buildDirectory.dir("generated/shared").get().asFile
 
+    /** Files the app reads as assets: the tile icons. */
+    @OutputDirectory
+    var assetsDir: File = project.layout.buildDirectory.dir("generated/shared-assets").get().asFile
+
     @TaskAction
     fun generate() {
         val gson = Gson()
@@ -21,6 +25,17 @@ open class GenerateSharedData : DefaultTask() {
 
         generateSangharakshita(gson, outPkg)
         copyImages()
+        copyTileIcons()
+    }
+
+    /** The icons and their settings; `tile-icons-private` is not in the public repo, so it may be missing. */
+    private fun copyTileIcons() {
+        assetsDir.deleteRecursively()
+        assetsDir.mkdirs()
+        for (folder in listOf("tile-icons", "tile-icons-private")) {
+            File(sharedDataDir, folder).listFiles { f -> f.extension == "svg" || f.name == "icons.json" }
+                ?.forEach { it.copyTo(File(assetsDir, "$folder/${it.name}")) }
+        }
     }
 
     private fun copyImages() {

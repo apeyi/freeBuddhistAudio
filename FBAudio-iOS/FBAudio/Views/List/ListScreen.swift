@@ -215,8 +215,9 @@ struct ListScreen: View {
         .padding(.bottom, 10)
     }
 
-    /// A top-level collection keeps its Home tile's colours and symbol; a sub-collection takes its
-    /// tile's colours from the parent's page; the rest step through the rainbow from their slug.
+    /// A top-level collection keeps its Home tile's colours; a sub-collection takes its tile's
+    /// colours from the parent's page; the rest step through the rainbow from their slug. The icon
+    /// is the tapped tile's.
     private func collectionArtwork(_ slug: String) -> some View {
         let home = TileArt.homeTileFor(slug)
         let asChild = indexInParent >= 0
@@ -226,7 +227,7 @@ struct ListScreen: View {
             : TileArt.rainbowAt(0, start: start)
         let colors = home?.colors ?? stepped
         let wash = home?.wash ?? TileArt.washAt(asChild ? indexInParent : start)
-        return TileArtwork(colors: colors, symbol: home?.symbol, wash: wash)
+        return TileArtwork(colors: colors, icon: TileIcons.forHeader(slug), wash: wash)
             .frame(maxWidth: .infinity)
             .frame(height: 160)
             .clipShape(RoundedRectangle(cornerRadius: FbaDimens.radiusArtwork))
@@ -239,7 +240,10 @@ struct ListScreen: View {
         let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
         return LazyVGrid(columns: columns, spacing: 12) {
             ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
-                Button { onItemClick(child) } label: {
+                Button {
+                    TileIcons.tapped(child.catNum, nil)   // these tiles carry no icon
+                    onItemClick(child)
+                } label: {
                     TileArtwork(colors: TileArt.childColors(parentSlug: parentSlug, index: index),
                                 wash: TileArt.washAt(index), title: capitalizedFirst(child.title))
                         .frame(height: 110)

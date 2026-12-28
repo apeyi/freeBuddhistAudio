@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// Draws SVG path data (absolute M, L, H, V, C, Z, as Figma exports) scaled into the frame, so the
-/// placeholder tile symbols and Connect logos stay sharp at any size. Mirrors Android's
-/// VectorDrawables, which take the same path strings.
+/// Connect logos stay sharp at any size. The tile icons use `parse` for their paths.
 struct SVGPathShape: Shape {
     let paths: [String]
     let viewBox: CGSize
@@ -51,8 +50,4 @@ struct SVGPathShape: Shape {
         }
         return p
     }
-}
-
-extension TileSymbol {
-    var shape: SVGPathShape { SVGPathShape(paths: paths, viewBox: viewBox) }
 }

@@ -1,24 +1,31 @@
 import SwiftUI
 
 /// Generated tile artwork (SPEC "Tile artwork", tokens.json `artwork`): colour sets and placement,
-/// pure so it's unit-tested; `TileArtwork` draws it. The symbols are Figma placeholders until
-/// Dharmachakra's final set arrives. Mirrors Android `TileArt`.
+/// pure so it's unit-tested; `TileArtwork` draws it. Which icon a tile gets: `TileIconRules`.
+/// Mirrors Android `TileArt`.
 enum TileArt {
     struct Colors: Equatable { let main: UInt32; let partner: UInt32; let glow: UInt32 }
     struct Wash: Equatable { let x: Double; let y: Double }
-    struct HomeTile { let title: String; let colors: Colors; let symbol: TileSymbol; let wash: Wash; var orderOnly = false }
+    struct HomeTile {
+        let title: String
+        let colors: Colors
+        let wash: Wash
+        var orderOnly = false
+        /// The family its icon must come from; any icon when nil.
+        var iconFamily: String? = nil
+    }
 
     static let washes = [Wash(x: -0.035, y: -0.035), Wash(x: 0.262, y: -0.214), Wash(x: -0.163, y: 0.259)]
 
     static let homeTiles: [HomeTile] = [
-        HomeTile(title: "Introducing Buddhism", colors: Colors(main: 0x979DFB, partner: 0xFF42D3, glow: 0x00ADEF), symbol: .wheel, wash: washes[0]),
-        HomeTile(title: "Meditation & mindfulness", colors: Colors(main: 0x5ABA83, partner: 0x00ADEF, glow: 0x979DFB), symbol: .lotus, wash: washes[1]),
-        HomeTile(title: "Latest talks & meditations", colors: Colors(main: 0xEC5E2B, partner: 0xD13D7F, glow: 0xEA1221), symbol: .vihara, wash: washes[2]),
-        HomeTile(title: "Themes", colors: Colors(main: 0x00ADEF, partner: 0x8B3DF6, glow: 0xFF42D3), symbol: .wheel, wash: washes[1]),
-        HomeTile(title: "Series", colors: Colors(main: 0x659CAE, partner: 0x979DFB, glow: 0x5ABA83), symbol: .lotus, wash: washes[0]),
-        HomeTile(title: "People", colors: Colors(main: 0xEA1221, partner: 0xFF42D3, glow: 0xEC5E2B), symbol: .buddha, wash: washes[1]),
-        HomeTile(title: "Places", colors: Colors(main: 0x3E8C27, partner: 0x659CAE, glow: 0x5ABA83), symbol: .wheel, wash: washes[2]),
-        HomeTile(title: "Order talks", colors: Colors(main: 0x006AA3, partner: 0x00ADEF, glow: 0x979DFB), symbol: .lotus, wash: washes[0], orderOnly: true),
+        HomeTile(title: "Introducing Buddhism", colors: Colors(main: 0x979DFB, partner: 0xFF42D3, glow: 0x00ADEF), wash: washes[0]),
+        HomeTile(title: "Meditation & mindfulness", colors: Colors(main: 0x5ABA83, partner: 0x00ADEF, glow: 0x979DFB), wash: washes[1]),
+        HomeTile(title: "Latest talks & meditations", colors: Colors(main: 0xEC5E2B, partner: 0xD13D7F, glow: 0xEA1221), wash: washes[2]),
+        HomeTile(title: "Themes", colors: Colors(main: 0x00ADEF, partner: 0x8B3DF6, glow: 0xFF42D3), wash: washes[1]),
+        HomeTile(title: "Series", colors: Colors(main: 0x659CAE, partner: 0x979DFB, glow: 0x5ABA83), wash: washes[0]),
+        HomeTile(title: "People", colors: Colors(main: 0xEA1221, partner: 0xFF42D3, glow: 0xEC5E2B), wash: washes[1], iconFamily: "buddha"),
+        HomeTile(title: "Places", colors: Colors(main: 0x3E8C27, partner: 0x659CAE, glow: 0x5ABA83), wash: washes[2]),
+        HomeTile(title: "Order talks", colors: Colors(main: 0x006AA3, partner: 0x00ADEF, glow: 0x979DFB), wash: washes[0], orderOnly: true),
     ]
 
     static let rainbow: [Colors] = [
@@ -40,7 +47,7 @@ enum TileArt {
 
     static func washAt(_ index: Int) -> Wash { washes[(index % washes.count + washes.count) % washes.count] }
 
-    /// The Home tile a top-level collection page takes its colours and symbol from, if it has one.
+    /// The Home tile a top-level collection page takes its colours and icon from, if it has one.
     static func homeTileFor(_ slug: String) -> HomeTile? {
         switch slug.lowercased() {
         case "introducing-buddhism": return homeTiles[0]
@@ -61,20 +68,23 @@ enum TileArt {
     }
 
     static let yellow: UInt32 = 0xFFC93C
-    static let symbolAlpha = 0.22
-    static let symbolHeight = 0.72
-    static let symbolCentre = UnitPoint(x: 0.76, y: 0.44)
+    /// The icon's square as a share of the tile's height, before the icon's own scale.
+    static let iconHeight = 0.72
+    static let iconCentreY = 0.44
+    /// Theme titles wrap at this width, so long ones take two lines clear of the icon.
+    static let themeTitleWidth = 100.0
 }
 
 /// Draws a generated tile: main colour into its partner along the diagonal, a broad glow of the
 /// third colour bottom right, the main colour again bottom left, a soft white wash clear of the
-/// symbol and title, then one white symbol at 22% and the title. Mirrors Android `TileArtwork`.
+/// icon and title, then one white icon (`TileIcon`, decorative) and the title. Mirrors Android `TileArtwork`.
 struct TileArtwork: View {
     let colors: TileArt.Colors
-    var symbol: TileSymbol? = nil
+    var icon: TileIconRules.Icon? = nil
     var wash: TileArt.Wash = TileArt.washes[0]
     var title: String? = nil
     var caption: String? = nil
+    var titleWidth: Double? = nil
 
     var body: some View {
         let main = Color(hex: colors.main), partner = Color(hex: colors.partner), glow = Color(hex: colors.glow)
@@ -92,11 +102,11 @@ struct TileArtwork: View {
                 EllipticalGradient(stops: [.init(color: .white.opacity(0.85), location: 0), .init(color: .white.opacity(0.765), location: 0.3),
                                            .init(color: .white.opacity(0.3825), location: 0.6), .init(color: .white.opacity(0), location: 1)],
                                    center: UnitPoint(x: wash.x, y: wash.y), startRadiusFraction: 0, endRadiusFraction: 0.675)
-                if let symbol {
-                    let h = geo.size.height * TileArt.symbolHeight
-                    symbol.shape.fill(.white).opacity(TileArt.symbolAlpha)
-                        .frame(width: h * symbol.viewBox.width / symbol.viewBox.height, height: h)
-                        .position(x: geo.size.width * TileArt.symbolCentre.x, y: geo.size.height * TileArt.symbolCentre.y)
+                if let icon {
+                    let side = geo.size.height * TileArt.iconHeight * icon.scale
+                    TileIcon(icon: icon)
+                        .frame(width: side, height: side)
+                        .position(x: geo.size.width * icon.centreX, y: geo.size.height * TileArt.iconCentreY)
                 }
                 if let caption {
                     Text(caption).font(.caption2).foregroundStyle(.white)
@@ -105,6 +115,7 @@ struct TileArtwork: View {
                 if let title {
                     Text(title).font(.callout.weight(.medium)).foregroundStyle(.white)
                         .multilineTextAlignment(.leading)
+                        .frame(maxWidth: titleWidth.map { CGFloat($0) }, alignment: .leading)
                         .padding(.horizontal, 14).padding(.bottom, 12)
                 }
             }

@@ -50,7 +50,20 @@ struct ExploreScreen: View {
         Array(MyFbaRules.continueListening(recent, now: Date()).prefix(6))
     }
 
+    /// Start here is one row, Themes two rows below it: the icon rules carry on from one to the other.
+    private var icons: [String: TileIconRules.Icon] {
+        let first = recent.isEmpty ? startHere : []
+        return TileIcons.forTiles(TileIconRules.sideways(first.map { "start:\($0.title)" }, rows: 1)
+            + TileIconRules.sideways(Self.themes.map { "theme:\($0.title)" }, rows: 2, firstRow: 1))
+    }
+
+    private func openCollection(_ c: ExploreCollection, icon: TileIconRules.Icon?) {
+        if case .namedCollection(let slug) = c.source { TileIcons.tapped(slug, icon) }
+        onSourceClick(c.source, c.title)
+    }
+
     var body: some View {
+        let icons = self.icons
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 Text("Explore the archive").font(.largeTitle.weight(.bold)).foregroundStyle(FbaColors.black)
@@ -59,9 +72,10 @@ struct ExploreScreen: View {
                     if !startHere.isEmpty {
                         row("Start here", subtitle: "A few good places to begin.") {
                             ForEach(Array(startHere.enumerated()), id: \.offset) { i, c in
-                                Button { onSourceClick(c.source, c.title) } label: {
+                                let icon = icons["start:\(c.title)"]
+                                Button { openCollection(c, icon: icon) } label: {
                                     VStack(alignment: .leading, spacing: 6) {
-                                        TileArtwork(colors: TileArt.rainbowAt(i, start: rainbowStart), symbol: .lotus)
+                                        TileArtwork(colors: TileArt.rainbowAt(i, start: rainbowStart), icon: icon)
                                             .frame(width: 200, height: 134).clipShape(RoundedRectangle(cornerRadius: 12))
                                         cardText(c.title, "")
                                     }.frame(width: 200)
@@ -128,9 +142,11 @@ struct ExploreScreen: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         LazyHGrid(rows: [GridItem(.fixed(100), spacing: 10), GridItem(.fixed(100))], spacing: 10) {
                             ForEach(Array(Self.themes.enumerated()), id: \.offset) { i, c in
-                                Button { onSourceClick(c.source, c.title) } label: {
-                                    TileArtwork(colors: TileArt.symbolSafeAt(i, start: rainbowStart), symbol: .wheel,
-                                                wash: TileArt.washes[i % TileArt.washes.count], title: c.title)
+                                let icon = icons["theme:\(c.title)"]
+                                Button { openCollection(c, icon: icon) } label: {
+                                    TileArtwork(colors: TileArt.symbolSafeAt(i, start: rainbowStart), icon: icon,
+                                                wash: TileArt.washes[i % TileArt.washes.count], title: c.title,
+                                                titleWidth: TileArt.themeTitleWidth)
                                         .frame(width: 140, height: 100).clipShape(RoundedRectangle(cornerRadius: 14))
                                 }.buttonStyle(.plain).accessibilityLabel(c.title)
                             }

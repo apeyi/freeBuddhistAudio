@@ -213,12 +213,13 @@ struct HomeScreen: View {
 
     private var collections: some View {
         let tiles = TileArt.homeTiles.filter { !$0.orderOnly || auth.state.isOrderMember }
+        let icons = TileIcons.forHome(tiles)
         return VStack(alignment: .leading, spacing: 14) {
             Text("Collections").font(.title.weight(.bold)).foregroundStyle(FbaColors.black)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
                 ForEach(tiles, id: \.title) { tile in
                     Button { openTile(tile) } label: {
-                        TileArtwork(colors: tile.colors, symbol: tile.symbol, wash: tile.wash, title: tile.title,
+                        TileArtwork(colors: tile.colors, icon: icons[TileIcons.homeKey(tile)], wash: tile.wash, title: tile.title,
                                     caption: tile.orderOnly ? "Order members only" : nil)
                             .aspectRatio(174.0 / 104.0, contentMode: .fit)
                             .clipShape(RoundedRectangle(cornerRadius: FbaDimens.radiusTile))
@@ -234,7 +235,9 @@ struct HomeScreen: View {
         switch tile.title {
         case "Introducing Buddhism": onMenuClick(["collections", "introducing buddhism"], tile.title)
         // Its own page: sub-collections as tiles, then all of its talks.
-        case "Meditation & mindfulness": onSourceClick(.namedCollection("meditation-mindfulness"), tile.title)
+        case "Meditation & mindfulness":
+            TileIcons.tapped("meditation-mindfulness", TileIcons.forHome([tile])[TileIcons.homeKey(tile)])
+            onSourceClick(.namedCollection("meditation-mindfulness"), tile.title)
         case "Latest talks & meditations": onSourceClick(.apiCollection("latest", title: tile.title), tile.title)
         case "Themes": onMenuClick(["themes"], tile.title)
         case "Series": onSourceClick(.apiCollection("all_series", title: tile.title), tile.title)

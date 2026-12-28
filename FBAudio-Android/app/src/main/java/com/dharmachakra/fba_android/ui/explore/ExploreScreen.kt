@@ -31,12 +31,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +55,8 @@ import com.dharmachakra.fba_android.ui.components.Artwork
 import com.dharmachakra.fba_android.ui.components.SupportFbaButton
 import com.dharmachakra.fba_android.ui.components.TileArt
 import com.dharmachakra.fba_android.ui.components.TileArtwork
+import com.dharmachakra.fba_android.ui.components.TileIconRules
+import com.dharmachakra.fba_android.ui.components.TileIcons
 import com.dharmachakra.fba_android.ui.player.PlaybackMath
 import com.dharmachakra.fba_android.ui.theme.FbaColors
 
@@ -80,6 +84,20 @@ fun ExploreScreen(
     viewModel: ExploreViewModel = hiltViewModel(),
 ) {
     val s by viewModel.uiState.collectAsStateWithLifecycle()
+    // Start here is one row, Themes two rows below it: the icon rules carry on from one to the other.
+    val assets = LocalContext.current.assets
+    val startHere = if (s.isNewListener) s.startHere else emptyList()
+    val icons = remember(startHere, s.themes) {
+        TileIcons.forTiles(
+            assets,
+            TileIconRules.sideways(startHere.map { "start:${it.title}" }, rows = 1) +
+                TileIconRules.sideways(s.themes.map { "theme:${it.title}" }, rows = 2, firstRow = 1),
+        )
+    }
+    val openCollection: (ExploreCollection, TileIconRules.Icon?) -> Unit = { c, icon ->
+        (c.source as? ContentSource.NamedCollection)?.let { TileIcons.tapped(it.slug, icon) }
+        onSourceClick(c.source, c.title)
+    }
     Scaffold(contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
@@ -94,7 +112,8 @@ fun ExploreScreen(
                 if (s.startHere.isNotEmpty()) item {
                     Row_("Start here", subtitle = "A few good places to begin.") {
                         itemsIndexed(s.startHere) { i, c ->
-                            CollectionCard(c, TileArt.rainbowAt(i, s.rainbowStart), 200.dp, 134.dp) { onSourceClick(c.source, c.title) }
+                            val icon = icons["start:${c.title}"]
+                            CollectionCard(c, TileArt.rainbowAt(i, s.rainbowStart), icon, 200.dp, 134.dp) { openCollection(c, icon) }
                         }
                     }
                 }
@@ -169,13 +188,15 @@ fun ExploreScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         itemsIndexed(s.themes) { i, c ->
+                            val icon = icons["theme:${c.title}"]
                             TileArtwork(
                                 colors = TileArt.symbolSafeAt(i, s.rainbowStart),
-                                symbol = TileArt.Symbol.WHEEL,
+                                icon = icon,
                                 wash = TileArt.washAt(i),
                                 title = c.title,
+                                titleWidth = TileArt.THEME_TITLE_WIDTH.dp,
                                 modifier = Modifier.size(140.dp, 100.dp).clip(RoundedCornerShape(14.dp))
-                                    .clickable(role = Role.Button) { onSourceClick(c.source, c.title) },
+                                    .clickable(role = Role.Button) { openCollection(c, icon) },
                             )
                         }
                     }
@@ -326,9 +347,9 @@ private fun SeeAllTile(size: Dp, label: String = "See all", onClick: () -> Unit)
 }
 
 @Composable
-private fun CollectionCard(c: ExploreCollection, colors: TileArt.Colors, w: Dp, h: Dp, onClick: () -> Unit) {
+private fun CollectionCard(c: ExploreCollection, colors: TileArt.Colors, icon: TileIconRules.Icon?, w: Dp, h: Dp, onClick: () -> Unit) {
     Column(Modifier.width(w).clickable(role = Role.Button, onClick = onClick)) {
-        TileArtwork(colors, modifier = Modifier.size(w, h).clip(RoundedCornerShape(12.dp)), symbol = TileArt.Symbol.LOTUS)
+        TileArtwork(colors, modifier = Modifier.size(w, h).clip(RoundedCornerShape(12.dp)), icon = icon)
         CardText(c.title, "")
     }
 }

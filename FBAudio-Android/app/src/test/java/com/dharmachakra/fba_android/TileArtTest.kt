@@ -14,7 +14,8 @@ class TileArtTest {
                 "Series", "People", "Places", "Order talks"),
             TileArt.homeTiles.map { it.title },
         )
-        assertEquals(TileArt.Symbol.BUDDHA, TileArt.homeTiles.first { it.title == "People" }.symbol)
+        assertEquals("buddha", TileArt.homeTiles.single { it.iconFamily != null }.iconFamily)
+        assertEquals("People", TileArt.homeTiles.single { it.iconFamily != null }.title)
         assertTrue(TileArt.homeTiles.single { it.orderOnly }.title == "Order talks")
     }
 

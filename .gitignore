@@ -70,3 +70,6 @@ __pycache__/
 
 # openapi-generator jar cache
 /.cache/
+
+# Tile icons under a licence that doesn't allow public repos (see fbaudio-shared/tile-icons/README.md)
+/fbaudio-shared/tile-icons-private/

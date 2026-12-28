@@ -6,7 +6,8 @@ final class TileArtTests: XCTestCase {
     func testHomeTilesInDesignOrderPeopleIsABuddha() {
         XCTAssertEqual(TileArt.homeTiles.map(\.title), ["Introducing Buddhism", "Meditation & mindfulness",
             "Latest talks & meditations", "Themes", "Series", "People", "Places", "Order talks"])
-        XCTAssertEqual(TileArt.homeTiles.first { $0.title == "People" }?.symbol, .buddha)
+        XCTAssertEqual(TileArt.homeTiles.filter { $0.iconFamily != nil }.map(\.title), ["People"])
+        XCTAssertEqual(TileArt.homeTiles.first { $0.title == "People" }?.iconFamily, "buddha")
     }
 
     func testMainNeverBlendsIntoTheSameColour() {
@@ -24,12 +25,6 @@ final class TileArtTests: XCTestCase {
         XCTAssertEqual(TileArt.rainbowAt(0, start: 3), TileArt.rainbow[3])
         XCTAssertEqual(TileArt.rainbowAt(7, start: 3), TileArt.rainbow[0])
         for i in 0..<20 { XCTAssertNotEqual(TileArt.rainbowAt(i, start: 5), TileArt.rainbowAt(i + 1, start: 5)) }
-    }
-
-    func testSymbolPathsParse() {
-        for s in TileSymbol.allCases {
-            XCTAssertFalse(s.shape.path(in: CGRect(x: 0, y: 0, width: 100, height: 100)).isEmpty, "\(s)")
-        }
     }
 
     func testFeaturedLinksRoute() {

@@ -1,16 +1,16 @@
 package com.dharmachakra.fba_android.ui.components
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -18,39 +18,35 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.dharmachakra.fba_android.R
 
 /**
  * Draws a generated tile (SPEC "Tile artwork"): (1) the main colour blending into its partner
  * along the diagonal, (2) a broad glow of the third colour bottom right, (3) the main colour
  * again, lightly, bottom left behind the title, (4) a broad soft white wash placed clear of the
- * symbol and title, then one white symbol at 22% and the title. Mirrors iOS `TileArtwork`.
+ * icon and title, then one white icon ([TileIcons], decorative) and the title. Mirrors iOS `TileArtwork`.
  */
 @Composable
 fun TileArtwork(
     colors: TileArt.Colors,
     modifier: Modifier = Modifier,
-    symbol: TileArt.Symbol? = null,
+    icon: TileIconRules.Icon? = null,
     wash: TileArt.Wash = TileArt.WASHES[0],
     title: String? = null,
     caption: String? = null,
+    titleWidth: Dp = Dp.Unspecified,
 ) {
     BoxWithConstraints(modifier.drawBehind { drawTile(colors, wash) }) {
-        if (symbol != null) {
-            val h = maxHeight * TileArt.SYMBOL_HEIGHT
-            Image(
-                painterResource(symbolRes(symbol)),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .height(h)
-                    .offset(x = maxWidth * TileArt.SYMBOL_CENTRE_X - h / 2, y = maxHeight * TileArt.SYMBOL_CENTRE_Y - h / 2)
-                    .alpha(TileArt.SYMBOL_ALPHA),
+        if (icon != null) {
+            val side = maxHeight * TileArt.ICON_HEIGHT * icon.scale
+            TileIcon(
+                icon,
+                Modifier.size(side)
+                    .offset(x = maxWidth * icon.centreX - side / 2, y = maxHeight * TileArt.ICON_CENTRE_Y - side / 2),
             )
         }
         if (caption != null) {
@@ -63,17 +59,27 @@ fun TileArtwork(
                 lineHeight = 19.sp,
                 fontWeight = FontWeight.Medium,
                 color = Color.White,
-                modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = 12.dp).widthIn(max = titleWidth),
             )
         }
     }
 }
 
-private fun symbolRes(symbol: TileArt.Symbol) = when (symbol) {
-    TileArt.Symbol.WHEEL -> R.drawable.tile_symbol_wheel
-    TileArt.Symbol.LOTUS -> R.drawable.tile_symbol_lotus
-    TileArt.Symbol.VIHARA -> R.drawable.tile_symbol_vihara
-    TileArt.Symbol.BUDDHA -> R.drawable.tile_symbol_buddha
+/** The white icon alone. Nothing for TalkBack: the tile's title is the label. */
+@Composable
+private fun TileIcon(icon: TileIconRules.Icon, modifier: Modifier) {
+    val assets = LocalContext.current.assets
+    val drawing = remember(icon.id) { TileIcons.drawing(assets, icon) } ?: return
+    Canvas(modifier) {
+        val art = drawing.art
+        withTransform({
+            scale(size.width / TileIconArt.SIZE, size.height / TileIconArt.SIZE, pivot = Offset.Zero)
+            translate(art.translateX, art.translateY)
+            scale(art.scale, art.scale, pivot = Offset.Zero)
+        }) {
+            art.shapes.forEachIndexed { i, s -> drawPath(drawing.paths[i], Color.White, alpha = icon.opacity * s.opacity) }
+        }
+    }
 }
 
 private fun DrawScope.drawTile(c: TileArt.Colors, wash: TileArt.Wash) {

@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -59,6 +61,7 @@ import com.dharmachakra.fba_android.ui.components.Artwork
 import com.dharmachakra.fba_android.ui.components.SupportFbaButton
 import com.dharmachakra.fba_android.ui.components.TileArt
 import com.dharmachakra.fba_android.ui.components.TileArtwork
+import com.dharmachakra.fba_android.ui.components.TileIcons
 import com.dharmachakra.fba_android.ui.theme.FbaColors
 import kotlinx.coroutines.launch
 
@@ -100,6 +103,7 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val auth by viewModel.authState.collectAsStateWithLifecycle()
 
+    val context = LocalContext.current
     val openFeatured: (Featured) -> Unit = { post ->
         when (val t = FeaturedLink.target(post.webUrl)) {
             is FeaturedTarget.Talk -> onTalkClick(t.catNum)
@@ -112,7 +116,10 @@ fun HomeScreen(
         when (tile.title) {
             "Introducing Buddhism" -> onMenuClick(listOf("collections", "introducing buddhism"), tile.title)
             // Its own page: sub-collections as tiles, then all of its talks.
-            "Meditation & mindfulness" -> onSourceClick(ContentSource.NamedCollection("meditation-mindfulness"), tile.title)
+            "Meditation & mindfulness" -> {
+                TileIcons.tapped("meditation-mindfulness", TileIcons.forHome(context.assets, listOf(tile))[TileIcons.homeKey(tile)])
+                onSourceClick(ContentSource.NamedCollection("meditation-mindfulness"), tile.title)
+            }
             "Latest talks & meditations" -> onSourceClick(ContentSource.ApiCollection("latest", tile.title), tile.title)
             "Themes" -> onMenuClick(listOf("themes"), tile.title)
             "Series" -> onSourceClick(ContentSource.ApiCollection("all_series", tile.title), tile.title)
@@ -326,6 +333,8 @@ private fun CardRow(label: String, onClick: () -> Unit) {
 /** "Collections": the eight tiles with generated artwork, two columns. */
 @Composable
 private fun CollectionsGrid(tiles: List<TileArt.HomeTile>, onTile: (TileArt.HomeTile) -> Unit) {
+    val assets = LocalContext.current.assets
+    val icons = remember(tiles) { TileIcons.forHome(assets, tiles) }
     Column(Modifier.padding(horizontal = PageMargin), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Collections", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = FbaColors.black)
         tiles.chunked(2).forEach { pair ->
@@ -333,7 +342,7 @@ private fun CollectionsGrid(tiles: List<TileArt.HomeTile>, onTile: (TileArt.Home
                 pair.forEach { tile ->
                     TileArtwork(
                         colors = tile.colors,
-                        symbol = tile.symbol,
+                        icon = icons[TileIcons.homeKey(tile)],
                         wash = tile.wash,
                         title = tile.title,
                         caption = if (tile.orderOnly) "Order members only" else null,

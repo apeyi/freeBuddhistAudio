@@ -64,6 +64,7 @@ import com.dharmachakra.fba_android.ui.components.FbaChip
 import com.dharmachakra.fba_android.ui.components.FbaTextTabs
 import com.dharmachakra.fba_android.ui.components.TileArt
 import com.dharmachakra.fba_android.ui.components.TileArtwork
+import com.dharmachakra.fba_android.ui.components.TileIcons
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.dharmachakra.fba_android.ui.components.Artwork
@@ -263,14 +264,16 @@ private fun ListHeader(
     val isCollection = state.label == "COLLECTION"
     Column(Modifier.padding(top = 4.dp, bottom = 10.dp)) {
         if (isCollection && state.slug.isNotBlank()) {
-            // A top-level collection keeps its Home tile's colours and symbol; the rest step through the rainbow.
+            // A top-level collection keeps its Home tile's colours; the rest step through the rainbow. The icon is the tapped tile's.
             val home = TileArt.homeTileFor(state.slug)
             val asChild = state.indexInParent >= 0
+            val assets = LocalContext.current.assets
+            val icon = remember(state.slug) { TileIcons.forHeader(assets, state.slug) }
             TileArtwork(
                 home?.colors
                     ?: if (asChild) TileArt.childColors(state.parentSlug, state.indexInParent) else TileArt.rainbowAt(0, TileArt.startFor(state.slug)),
                 modifier = Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(16.dp)),
-                symbol = home?.symbol,
+                icon = icon,
                 wash = home?.wash ?: TileArt.washAt(if (asChild) state.indexInParent else TileArt.startFor(state.slug)),
             )
             Spacer(Modifier.height(16.dp))
@@ -303,7 +306,10 @@ private fun ListHeader(
                             TileArtwork(
                                 TileArt.childColors(state.slug, index),
                                 modifier = Modifier.weight(1f).height(110.dp).clip(RoundedCornerShape(14.dp))
-                                    .clickable(role = Role.Button) { onItemClick(child) },
+                                    .clickable(role = Role.Button) {
+                                        TileIcons.tapped(child.catNum, null)   // these tiles carry no icon
+                                        onItemClick(child)
+                                    },
                                 wash = TileArt.washAt(index),
                                 title = child.title.replaceFirstChar { it.uppercase() },
                             )

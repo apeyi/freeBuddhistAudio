@@ -1,0 +1,16 @@
+{
+  "icons": [
+    {"id": "fba-buddha", "family": "buddha", "opacity": 0.32, "scale": 1.04, "centreX": 0.76},
+    {"id": "fba-buddha-seated-v2", "family": "buddha", "opacity": 0.32, "scale": 1.04, "centreX": 0.76},
+    {"id": "fba-buddha-seated-v2-patchwork", "family": "buddha", "opacity": 0.36, "scale": 1.08, "centreX": 0.76},
+    {"id": "fba-kneeling-v2", "family": "meditator", "opacity": 0.3, "scale": 1, "centreX": 0.76},
+    {"id": "fba-vajra-v2", "family": "vajra", "opacity": 0.38, "scale": 1.12, "centreX": 0.82},
+    {"id": "fba-vajra-sharp", "family": "vajra", "opacity": 0.4, "scale": 1.12, "centreX": 0.82},
+    {"id": "fba-vajra-sharp-tilted", "family": "vajra", "opacity": 0.38, "scale": 1.12, "centreX": 0.73},
+    {"id": "fba-flower", "family": "lotus", "opacity": 0.38, "scale": 1.12, "centreX": 0.76},
+    {"id": "fba-jewel", "family": "jewel", "opacity": 0.28, "scale": 1, "centreX": 0.76},
+    {"id": "fba-three-jewels-cluster", "family": "jewel", "opacity": 0.4, "scale": 1.12, "centreX": 0.76},
+    {"id": "fba-bodhisattva-v10", "family": "bodhisattva", "opacity": 0.38, "scale": 1.12, "centreX": 0.8},
+    {"id": "fba-stupa", "family": "stupa", "opacity": 0.34, "scale": 1.06, "centreX": 0.76}
+  ]
+}
