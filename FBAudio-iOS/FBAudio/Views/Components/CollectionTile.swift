@@ -11,11 +11,15 @@ struct CollectionTile: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             if !imageUrl.isEmpty, let url = URL(string: imageUrl) {
-                AsyncImage(url: url) { image in
-                    image.resizable().aspectRatio(contentMode: .fill).allowsHitTesting(false)
-                } placeholder: {
-                    generated
+                // As an overlay the picture cannot make the tile wider than its place.
+                Color.clear.overlay {
+                    AsyncImage(url: url) { image in
+                        image.resizable().aspectRatio(contentMode: .fill).allowsHitTesting(false)
+                    } placeholder: {
+                        generated
+                    }
                 }
+                .clipped()
                 LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
             } else {
                 generated

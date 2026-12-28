@@ -17,7 +17,6 @@ object Routes {
     const val HISTORY = "listening_history"
     const val HELP = "help"
     const val PLAYER = "player"
-    const val BROWSE_SPEAKER = "browse_speaker/{speakerName}"
     const val BROWSE_SERIES = "browse_series/{seriesName}"
     /** The transcript reader: a talk's transcript (url + catNum) or a text by id, with the search term. */
     const val TRANSCRIPT = "transcript/{transcriptUrl}?catNum={catNum}&textId={textId}&q={q}"
@@ -36,7 +35,8 @@ object Routes {
     // (URLEncoder was wrong here: it produces application/x-www-form-urlencoded
     // "+" for spaces, which Uri.decode leaves alone.)
     fun detail(catNum: String) = "detail/${Uri.encode(catNum)}"
-    fun browseForSpeaker(name: String) = "browse_speaker/${Uri.encode(name)}"
+    /** A speaker's page is a list like any other: play circles, sort chips, loading as you scroll. */
+    fun browseForSpeaker(name: String) = list(ContentSource.speaker(name), name)
     fun browseForSeries(name: String) = "browse_series/${Uri.encode(name)}"
     fun transcript(url: String, catNum: String = "") =
         "transcript/${Uri.encode(url)}?catNum=${Uri.encode(catNum)}"

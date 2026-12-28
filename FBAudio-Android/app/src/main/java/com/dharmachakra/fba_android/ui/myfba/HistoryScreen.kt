@@ -91,7 +91,12 @@ fun HistoryScreen(
             if (continueOnly) {
                 items(state.continueListening, key = { it.catNum }) { r ->
                     val swipe = rememberSwipeToDismissBoxState(confirmValueChange = { v ->
-                        if (v == SwipeToDismissBoxValue.EndToStart) { viewModel.markFinished(r.catNum); true } else false
+                        if (v == SwipeToDismissBoxValue.EndToStart) {
+                            viewModel.markFinished(r.catNum)
+                            // The bar would still offer it as "Continue listening".
+                            if (player?.currentTalk?.catNum == r.catNum && !player.isPlaying) playerViewModel?.dismissNowPlaying()
+                            true
+                        } else false
                     })
                     SwipeToDismissBox(
                         state = swipe,

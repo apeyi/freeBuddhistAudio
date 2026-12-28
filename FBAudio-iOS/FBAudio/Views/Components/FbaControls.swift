@@ -105,6 +105,33 @@ extension View {
     }
 }
 
+extension View {
+    /// Moves a custom header past the close and resize buttons an iPad window has at its top left.
+    @ViewBuilder
+    func clearOfWindowButtons() -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { containerCornerOffset(.leading, sizeToFit: true) } else { self }
+        #else
+        self
+        #endif
+    }
+
+    /// A small symbol or text link that is easy to hit: takes touches up to 44 points around it
+    /// without moving anything on the page. For use on a button's label.
+    func largerTouchArea(horizontal: CGFloat = 10, vertical: CGFloat = 13) -> some View {
+        padding(.horizontal, horizontal).padding(.vertical, vertical)
+            .contentShape(Rectangle())
+            .padding(.horizontal, -horizontal).padding(.vertical, -vertical)
+    }
+
+    /// Pages with a back button: a plain white bar at the top at all times (SPEC), instead of
+    /// scrolled text showing under the clock.
+    func whiteNavigationBar() -> some View {
+        toolbarBackground(FbaColors.white, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+    }
+}
+
 /// Filter chip (search categories, list sort order): a grey pill; selected = page tint with
 /// page-colour text. Mirrors Android `FbaChip`.
 struct FbaChip: View {

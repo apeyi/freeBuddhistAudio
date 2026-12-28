@@ -40,7 +40,8 @@ struct MiniPlayer: View {
             }
             .padding(.leading, 10)
             .padding(.trailing, 4)
-            .frame(height: 56)
+            .padding(.vertical, 4)
+            .frame(minHeight: 56)   // grows with the text size
             .background(FbaColors.grey50, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.black.opacity(0.06), lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 12))
@@ -84,10 +85,11 @@ extension View {
 
 private struct MiniPlayerClearance: ViewModifier {
     @ObservedObject private var player = AudioPlayer.shared
+    @ObservedObject private var keyboard = KeyboardWatcher.shared
 
     func body(content: Content) -> some View {
         content.safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
+            if !keyboard.isUp { VStack(spacing: 0) {
                 // The Read aloud bar sits above the talk's bar while a text is being read.
                 ReadAloudBar(onOpen: { _ in })
                     .hidden()
@@ -95,7 +97,7 @@ private struct MiniPlayerClearance: ViewModifier {
                     MiniPlayer(player: player, onExpand: {})
                         .hidden()
                 }
-            }
+            } }
         }
     }
 }

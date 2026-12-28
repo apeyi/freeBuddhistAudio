@@ -310,16 +310,6 @@ fun NavGraph(
             )
         }
         composable(
-            route = Routes.BROWSE_SPEAKER,
-            arguments = listOf(navArgument("speakerName") { type = NavType.StringType })
-        ) {
-            BrowseScreen(
-                onTalkClick = { navController.navigate(Routes.detail(it)) },
-                onBack = { navController.popBackStack() },
-                alwaysPopOnBack = true,
-            )
-        }
-        composable(
             route = Routes.BROWSE_SERIES,
             arguments = listOf(navArgument("seriesName") { type = NavType.StringType })
         ) {

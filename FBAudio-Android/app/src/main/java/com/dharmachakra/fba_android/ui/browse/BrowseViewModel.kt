@@ -73,34 +73,6 @@ class BrowseViewModel @Inject constructor(
                     categories = categories,
                     isLoadingCategories = false,
                 )
-                // If a speaker name was passed via SavedStateHandle (from BROWSE_SPEAKER route),
-                // immediately select that speaker as the category.
-                // Nav args arrive already decoded by Navigation Compose — no second decode.
-                val speakerName: String? = savedStateHandle["speakerName"]
-                if (!speakerName.isNullOrBlank()) {
-                    val decodedName = speakerName
-                    // Sangharakshita uses hardcoded data
-                    if (decodedName.equals("Sangharakshita", ignoreCase = true)) {
-                        selectCategory(
-                            BrowseCategory(
-                                id = "Sangharakshita",
-                                name = "Sangharakshita",
-                                type = CategoryType.SANGHARAKSHITA,
-                                browseUrl = "sang://root",
-                            )
-                        )
-                    } else {
-                        selectCategory(
-                            BrowseCategory(
-                                id = decodedName,
-                                name = decodedName,
-                                type = CategoryType.SPEAKER,
-                                browseUrl = "https://www.freebuddhistaudio.com/browse?s=${java.net.URLEncoder.encode(decodedName, "UTF-8")}&t=audio",
-                            )
-                        )
-                    }
-                }
-
                 // If a series name/href was passed via SavedStateHandle (from BROWSE_SERIES route),
                 // immediately select that series as the category.
                 val seriesName: String? = savedStateHandle["seriesName"]

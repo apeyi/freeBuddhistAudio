@@ -100,7 +100,7 @@ fun FBAApp(
                     Routes.list(ContentSource.seriesByCatNum(deepLink.seriesId))
                 )
                 is DeepLink.Speaker ->
-                    if (!showing(Routes.BROWSE_SPEAKER, "speakerName", deepLink.name)) navController.navigate(Routes.browseForSpeaker(deepLink.name))
+                    if (!showing(Routes.LIST, "source", ContentSource.speaker(deepLink.name).encode())) navController.navigate(Routes.browseForSpeaker(deepLink.name))
                 is DeepLink.AuthReturn -> appViewModel.completeSignIn(deepLink.uri)
             }
             onDeepLinkConsumed()

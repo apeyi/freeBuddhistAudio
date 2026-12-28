@@ -77,6 +77,10 @@ sealed class ContentSource {
             }
         }
 
+        /** A speaker's talks, by name. */
+        fun speaker(name: String): ContentSource =
+            Browse("/browse?s=" + java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20"))
+
         fun seriesByCatNum(catNum: String) = Series("/series/details?num=${Uri.encode(catNum)}")
     }
 }

@@ -96,4 +96,24 @@ class ListRulesTest {
         assertEquals(TileArt.rainbow[2], TileArt.childColors("positive-emotion", 9))
         assertEquals(true, (0..9).contains(TileArt.startFor("meditation-mindfulness")))
     }
+
+    @Test
+    fun `a list's count is named after what it lists`() {
+        assertEquals("739 speakers", ListRules.countLabel(ContentSource.ApiCollection("speakers"), 739))
+        assertEquals("39 series", ListRules.countLabel(ContentSource.ApiCollection("series_sangharakshita"), 39))
+        assertEquals("1 series", ListRules.countLabel(ContentSource.ApiCollection("all_series"), 1))
+        assertEquals("58 years", ListRules.countLabel(ContentSource.ApiCollection("years"), 58))
+        assertEquals("1 place", ListRules.countLabel(ContentSource.ApiCollection("places"), 1))
+        assertEquals("24 talks", ListRules.countLabel(ContentSource.ApiCollection("latest"), 24))
+        assertEquals("7 talks", ListRules.countLabel(ContentSource.Browse("/browse?y=2014"), 7))
+    }
+
+    @Test
+    fun `a series download says how far it is`() {
+        assertEquals("Download", ListRules.seriesDownloadLabel(7, 0, busy = false))
+        assertEquals("0 of 7", ListRules.seriesDownloadLabel(7, 0, busy = true))
+        assertEquals("Download", ListRules.seriesDownloadLabel(7, 3, busy = false))
+        assertEquals("Downloaded", ListRules.seriesDownloadLabel(7, 7, busy = false))
+        assertEquals("Download", ListRules.seriesDownloadLabel(0, 0, busy = false))
+    }
 }

@@ -16,6 +16,25 @@ object ListRules {
     /** "7 talks", "1 talk". */
     fun talksLabel(count: Int): String = if (count == 1) "1 talk" else "$count talks"
 
+    /** The count under a list's title, named after what it lists: "739 speakers", "39 series", "24 talks". */
+    fun countLabel(source: ContentSource?, count: Int): String {
+        val type = (source as? ContentSource.ApiCollection)?.type ?: return talksLabel(count)
+        return when {
+            type == "speakers" -> if (count == 1) "1 speaker" else "$count speakers"
+            type == "places" -> if (count == 1) "1 place" else "$count places"
+            type == "years" -> if (count == 1) "1 year" else "$count years"
+            type == "all_series" || type.startsWith("series") -> "$count series"
+            else -> talksLabel(count)
+        }
+    }
+
+    /** A series' download button: "Download", "2 of 7" while its talks arrive, then "Downloaded". */
+    fun seriesDownloadLabel(total: Int, done: Int, busy: Boolean): String = when {
+        total > 0 && done >= total -> "Downloaded"
+        busy -> "$done of $total"
+        else -> "Download"
+    }
+
     /** The sort chips a list offers, in order; empty when the list cannot be sorted. */
     fun sortOptions(source: ContentSource?): List<ListSort> = when (source) {
         is ContentSource.NamedCollection -> ListSort.entries

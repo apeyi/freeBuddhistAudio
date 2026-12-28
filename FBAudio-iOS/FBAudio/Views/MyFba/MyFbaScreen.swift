@@ -161,7 +161,7 @@ struct MyFbaScreen: View {
                 Text(title).font(.fbaSectionTitle).foregroundStyle(FbaColors.black)
                 Spacer()
                 if let onSeeAll {
-                    Button("See all", action: onSeeAll).font(.subheadline.weight(.medium)).foregroundStyle(page.deep)
+                    Button(action: onSeeAll) { Text("See all").largerTouchArea() }.font(.subheadline.weight(.medium)).foregroundStyle(page.deep)
                 }
             }
             .padding(.horizontal, FbaDimens.margin)

@@ -119,4 +119,22 @@ final class ListRulesTests: XCTestCase {
         XCTAssertEqual(TileArt.washAt(4), TileArt.washes[1])
         XCTAssertEqual(TileArt.washAt(-1), TileArt.washes[2])
     }
+
+    func testAListsCountIsNamedAfterWhatItLists() {
+        XCTAssertEqual(ListRules.countLabel(.apiCollection("speakers"), 739), "739 speakers")
+        XCTAssertEqual(ListRules.countLabel(.apiCollection("series_sangharakshita"), 39), "39 series")
+        XCTAssertEqual(ListRules.countLabel(.apiCollection("all_series"), 1), "1 series")
+        XCTAssertEqual(ListRules.countLabel(.apiCollection("years"), 58), "58 years")
+        XCTAssertEqual(ListRules.countLabel(.apiCollection("places"), 1), "1 place")
+        XCTAssertEqual(ListRules.countLabel(.apiCollection("latest"), 24), "24 talks")
+        XCTAssertEqual(ListRules.countLabel(.browse("/browse?y=2014"), 7), "7 talks")
+    }
+
+    func testASeriesDownloadSaysHowFarItIs() {
+        XCTAssertEqual(ListRules.seriesDownloadLabel(total: 7, done: 0, busy: false), "Download")
+        XCTAssertEqual(ListRules.seriesDownloadLabel(total: 7, done: 0, busy: true), "0 of 7")
+        XCTAssertEqual(ListRules.seriesDownloadLabel(total: 7, done: 3, busy: false), "Download")
+        XCTAssertEqual(ListRules.seriesDownloadLabel(total: 7, done: 7, busy: false), "Downloaded")
+        XCTAssertEqual(ListRules.seriesDownloadLabel(total: 0, done: 0, busy: false), "Download")
+    }
 }

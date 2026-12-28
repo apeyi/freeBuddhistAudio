@@ -33,9 +33,8 @@ final class SamplePlayer: ObservableObject {
         remaster.replaceCurrentItem(with: AVPlayerItem(url: r))
         original.automaticallyWaitsToMinimizeStalling = false
         remaster.automaticallyWaitsToMinimizeStalling = false
-        // Start filling both buffers now so Play is immediate
-        original.preroll(atRate: 1.0)
-        remaster.preroll(atRate: 1.0)
+        // Both buffers start filling as soon as the items are set. No preroll here: it throws
+        // while a player is not ready to play yet, and that closed the app.
         applyVolumes()
         isReady = true
         startTimer()

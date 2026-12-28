@@ -65,6 +65,11 @@ enum ContentSource: Hashable, Codable {
     /// A `/series/details?num=…` page.
     case series(String)
 
+    /// A speaker's talks, by name.
+    static func speaker(_ name: String) -> ContentSource {
+        .browse("/browse?s=\(name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? name)")
+    }
+
     var isSeries: Bool { if case .series = self { return true } else { return false } }
 
     func encode() -> String {

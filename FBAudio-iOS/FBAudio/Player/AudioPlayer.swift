@@ -295,7 +295,8 @@ class AudioPlayer: ObservableObject {
 
         let item = AVPlayerItem(url: url)
         player = AVPlayer(playerItem: item)
-        player?.rate = playbackSpeed
+        // Not `rate`: setting that starts playback.
+        player?.defaultRate = playbackSpeed
 
         // Time observer
         timeObserver = player?.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] time in

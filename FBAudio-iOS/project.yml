@@ -50,6 +50,8 @@ targets:
         UIBackgroundModes:
           - audio
         UILaunchScreen: {}
+        # The design has one set of colours, on white: without this, dark mode shows black on black.
+        UIUserInterfaceStyle: Light
         # SwiftUI looks after the app's own window; only the car's screen is named here.
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false

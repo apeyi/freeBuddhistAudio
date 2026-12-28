@@ -23,6 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.FileDownload
@@ -115,6 +117,7 @@ fun ListScreen(
     val onMoreSeriesTab = hasMoreSeries && seriesTab == 1
     val talksHidden = state.children.isNotEmpty() && !showAllTalks
 
+    val playingIndex = if (player?.isPlaying == true) state.items.indexOfFirst { it.catNum == nowPlaying } else -1
     val playRow: (SearchResult) -> Unit = { item ->
         if (nowPlaying == item.catNum) playerViewModel?.togglePlayPause() else playerViewModel?.playTalk(item.catNum)
     }
@@ -153,7 +156,7 @@ fun ListScreen(
                     contentPadding = PaddingValues(start = PageMargin, end = PageMargin, bottom = 24.dp),
                 ) {
                     if (state.isSeries) {
-                        item { SeriesHeader(state, playRow, onSpeakerClick, onYearClick, onDonateClick, { viewModel.downloadAll() }, { showMore = true }) }
+                        item { SeriesHeader(state, playingIndex, playRow, onSpeakerClick, onYearClick, onDonateClick, { viewModel.downloadAll() }, { showMore = true }) }
                         item {
                             if (hasMoreSeries) {
                                 FbaTextTabs(
@@ -326,7 +329,7 @@ private fun ListHeader(
         }
         if (state.totalItems > 0 && (state.children.isEmpty() || showAllTalks)) {
             Spacer(Modifier.height(if (state.children.isEmpty()) 4.dp else 18.dp))
-            Text(ListRules.talksLabel(state.totalItems), fontSize = 14.sp, color = FbaColors.meta)
+            Text(ListRules.countLabel(state.source, state.totalItems), fontSize = 14.sp, color = FbaColors.meta)
             if (state.sortOptions.isNotEmpty()) {
                 Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     state.sortOptions.forEach { option ->
@@ -345,6 +348,8 @@ private fun ListHeader(
 @Composable
 private fun SeriesHeader(
     state: ListUiState,
+    /** The talk of this series that is playing now, or -1. */
+    playingIndex: Int,
     play: (SearchResult) -> Unit,
     onSpeakerClick: (String) -> Unit,
     onYearClick: (Int) -> Unit,
@@ -382,7 +387,10 @@ private fun SeriesHeader(
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (resume != null) {
+            if (playingIndex >= 0) {
+                FbaPrimaryButton("Pause Talk ${playingIndex + 1}", { play(state.items[playingIndex]) },
+                    icon = Icons.Default.Pause, shape = RoundedCornerShape(12.dp))
+            } else if (resume != null) {
                 FbaPrimaryButton("Resume Talk ${resume.index + 1}", { play(state.items[resume.index]) },
                     icon = Icons.Default.PlayArrow, shape = RoundedCornerShape(12.dp))
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -398,7 +406,15 @@ private fun SeriesHeader(
                     icon = Icons.Default.PlayArrow, shape = RoundedCornerShape(12.dp))
             }
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                ToolCircle("Download", onClick = onDownloadAll, icon = Icons.Outlined.FileDownload, contentDescription = "Download all talks")
+                val downloadLabel = ListRules.seriesDownloadLabel(state.items.size, state.downloadedCount, state.isDownloading)
+                val allDownloaded = downloadLabel == "Downloaded"
+                ToolCircle(downloadLabel, onClick = { if (!allDownloaded && !state.isDownloading) onDownloadAll() },
+                    icon = if (allDownloaded) Icons.Default.CheckCircle else Icons.Outlined.FileDownload,
+                    contentDescription = when {
+                        allDownloaded -> "All talks downloaded"
+                        state.isDownloading -> "Downloading, $downloadLabel talks"
+                        else -> "Download all talks"
+                    })
                 ToolCircle("Donate", onClick = onDonateClick, icon = Icons.Default.Favorite, iconTint = MaterialTheme.colorScheme.primary)
                 ToolCircle("Share", onClick = {
                     val send = Intent(Intent.ACTION_SEND).apply {

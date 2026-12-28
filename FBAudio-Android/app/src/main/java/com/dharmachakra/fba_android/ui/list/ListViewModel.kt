@@ -14,6 +14,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.dharmachakra.fba_android.data.local.DownloadStatus
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 data class ListUiState(
     val title: String = "",
@@ -32,6 +37,10 @@ data class ListUiState(
     val year: Int = 0,
     val bannerUrl: String = "",
     val catNum: String = "",
+    val source: ContentSource? = null,
+    /** Series: how many of its talks are on this phone, and whether more are on their way. */
+    val downloadedCount: Int = 0,
+    val isDownloading: Boolean = false,
     /** Saved progress per talk (Recently listened), for listened ticks and Resume Talk n. */
     val saved: Map<String, SeriesProgress.Saved> = emptyMap(),
     /** Small grey label above the title: PLACE, YEAR, SPEAKER, COLLECTION, SERIES. */
@@ -71,12 +80,32 @@ class ListViewModel @Inject constructor(
     private val settings: com.dharmachakra.fba_android.data.local.AppSettings,
 ) : ViewModel() {
 
+    /** Series: keeps the download button's "2 of 7" and "Downloaded" up to date. */
+    private fun watchDownloads() {
+        if (source !is ContentSource.Series) return
+        viewModelScope.launch {
+            combine(downloadRepository.observeAllDownloads(), _uiState.map { s -> s.items.map { it.catNum } }.distinctUntilChanged(), requested) { rows, ids, asked ->
+                val mine = rows.filter { it.catNum in ids && !it.isTranscriptOnly }
+                val done = mine.count { it.status == DownloadStatus.COMPLETE }
+                done to (asked || mine.any { it.status == DownloadStatus.PENDING || it.status == DownloadStatus.DOWNLOADING })
+            }.collect { (done, busy) -> _uiState.update { it.copy(downloadedCount = done, isDownloading = busy) } }
+        }
+    }
+
+    /** True while [downloadAll] is still looking up the talks it will queue. */
+    private val requested = MutableStateFlow(false)
+
     /** Series: download every talk (fetches each talk's tracks, then queues its download). */
     fun downloadAll() {
+        if (requested.value) return
         val items = _uiState.value.items.filter { !it.isSeries && !it.isBrowseLink && !it.isCollection }
+        requested.value = true
         viewModelScope.launch {
+          try {
             for (item in items) {
-                if (downloadRepository.getDownload(item.catNum) != null) continue
+                // A transcript on its own is not the talk, and a failed download gets another try.
+                val existing = downloadRepository.getDownload(item.catNum)
+                if (existing != null && !existing.isTranscriptOnly && existing.status != DownloadStatus.FAILED) continue
                 val talk = talkRepository.getTalkDetail(item.catNum) ?: continue
                 val useRemaster = talk.hasRemaster && settings.useRemaster(talk.catNum)
                 downloadRepository.startDownload(
@@ -87,6 +116,9 @@ class ListViewModel @Inject constructor(
                     audioVersion = if (useRemaster) "remastered" else "original",
                 )
             }
+          } finally {
+            requested.value = false
+          }
         }
     }
     private val source: ContentSource? = savedStateHandle.get<String>("source")?.let { ContentSource.decode(it) }
@@ -97,6 +129,7 @@ class ListViewModel @Inject constructor(
             title = initialTitle, isSeries = source is ContentSource.Series, label = labelFor(source),
             sortOptions = ListRules.sortOptions(source), sort = ListRules.defaultSort(source),
             slug = (source as? ContentSource.NamedCollection)?.slug ?: "",
+            source = source,
         )
     )
     val uiState: StateFlow<ListUiState> = _uiState
@@ -105,6 +138,7 @@ class ListViewModel @Inject constructor(
 
     init {
         load()
+        watchDownloads()
         viewModelScope.launch {
             recentlyListened.getRecentlyListened().collect { rows ->
                 _uiState.value = _uiState.value.copy(

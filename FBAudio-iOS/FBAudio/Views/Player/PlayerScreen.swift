@@ -112,31 +112,31 @@ struct PlayerScreen: View {
 
     private func content(_ talk: Talk, gradient g: PlayerColors.Gradient) -> some View {
         let multiTrack = talk.tracks.count > 1
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                header
-                TalkArtwork(talk: talk, aspect: 362.0 / 272.0)
-                    .frame(maxWidth: .infinity).frame(height: 272)
-                    .clipShape(RoundedRectangle(cornerRadius: FbaDimens.radiusArtwork))
-                titleBlock(talk, multiTrack: multiTrack)
-                scrubber
-                transport(multiTrack: multiTrack, playColor: Color(hex: g.top))
-                if player.isReconnecting && player.playbackError == nil {
-                    Text("Reconnecting").font(.subheadline).foregroundStyle(white88).frame(maxWidth: .infinity)
-                }
-                if let err = player.playbackError {
-                    VStack(spacing: 6) {
-                        Text(err).font(.subheadline).foregroundStyle(.white).multilineTextAlignment(.center)
-                        Button("Try again") { player.retry() }.foregroundStyle(.white)
+        return GeometryReader { geo in
+            let layout = PlayerLayout.forSize(width: geo.size.width, height: geo.size.height)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    header
+                    if layout.sideBySide {
+                        // A phone on its side: the controls next to the artwork, all in view.
+                        HStack(alignment: .top, spacing: 28) {
+                            VStack(alignment: .leading, spacing: 14) {
+                                artwork(talk, height: layout.artworkHeight)
+                                titleBlock(talk, multiTrack: multiTrack)
+                            }
+                            controls(talk, multiTrack: multiTrack, gradient: g)
+                        }
+                    } else {
+                        artwork(talk, height: layout.artworkHeight)
+                        titleBlock(talk, multiTrack: multiTrack)
+                        controls(talk, multiTrack: multiTrack, gradient: g)
                     }
-                    .frame(maxWidth: .infinity)
                 }
-                toolsRow(talk)
+                .padding(.horizontal, FbaDimens.margin)
+                .padding(.bottom, 24)
             }
-            .padding(.horizontal, FbaDimens.margin)
-            .padding(.bottom, 24)
+            .scrollIndicators(.hidden)
         }
-        .scrollIndicators(.hidden)
         .sheet(isPresented: $showMore) { moreSheet(talk, multiTrack: multiTrack) }
         .sheet(isPresented: $showSpeed) {
             ChoiceSheet(title: "Playback speed", subtitle: "Changes the pace, not the pitch.",
@@ -153,6 +153,31 @@ struct PlayerScreen: View {
             ForEach(ReportProblem.reasons, id: \.self) { reason in Button(reason) { report(reason, talk: talk) } }
             Button("Cancel", role: .cancel) {}
         } message: { Text("\(talk.title) · \(talk.speaker)") }
+        .tint(.white)   // the dialog is dark here, and the page's own colour is hard to read on it
+    }
+
+    private func artwork(_ talk: Talk, height: CGFloat) -> some View {
+        TalkArtwork(talk: talk, aspect: 362.0 / 272.0)
+            .frame(maxWidth: .infinity).frame(height: height)
+            .clipShape(RoundedRectangle(cornerRadius: FbaDimens.radiusArtwork))
+    }
+
+    private func controls(_ talk: Talk, multiTrack: Bool, gradient g: PlayerColors.Gradient) -> some View {
+        VStack(alignment: .leading, spacing: 22) {
+            scrubber
+            transport(multiTrack: multiTrack, playColor: Color(hex: g.top))
+            if player.isReconnecting && player.playbackError == nil {
+                Text("Reconnecting").font(.subheadline).foregroundStyle(white88).frame(maxWidth: .infinity)
+            }
+            if let err = player.playbackError {
+                VStack(spacing: 6) {
+                    Text(err).font(.subheadline).foregroundStyle(.white).multilineTextAlignment(.center)
+                    Button("Try again") { player.retry() }.foregroundStyle(.white)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            toolsRow(talk)
+        }
     }
 
     private var header: some View {
@@ -176,6 +201,7 @@ struct PlayerScreen: View {
             Color.clear.frame(width: 40, height: 40)
         }
         .padding(.top, 6)
+        .clearOfWindowButtons()
     }
 
     private func titleBlock(_ talk: Talk, multiTrack: Bool) -> some View {
@@ -541,11 +567,22 @@ private struct MarqueeText: View {
     @State private var offset: CGFloat = 0
 
     var body: some View {
+        // An invisible copy gives the line its height, so it grows with the text size.
+        Text(text).lineLimit(1).hidden().frame(maxWidth: .infinity, alignment: .leading)
+            .overlay { line.id(text) }   // a new line starts afresh, measured again from the left
+            .clipped()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(text)
+    }
+
+    private var line: some View {
         GeometryReader { geo in
             let overflow = textWidth - geo.size.width
             Text(text)
                 .fixedSize()
-                .background(GeometryReader { t in Color.clear.onAppear { textWidth = t.size.width } })
+                .background(GeometryReader { t in
+                    Color.clear.onAppear { textWidth = t.size.width }.onChange(of: t.size.width) { textWidth = $0 }
+                })
                 .offset(x: overflow > 0 ? offset : 0)
                 .task(id: "\(text)|\(geo.size.width)|\(textWidth)") {
                     guard overflow > 0 else { offset = 0; return }
@@ -557,8 +594,5 @@ private struct MarqueeText: View {
                     }
                 }
         }
-        .frame(height: 22)
-        .clipped()
-        .accessibilityLabel(text)
     }
 }

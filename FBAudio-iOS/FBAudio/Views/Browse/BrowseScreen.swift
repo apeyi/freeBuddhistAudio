@@ -57,7 +57,7 @@ struct BrowseScreen: View {
         .miniPlayerClearance()
         .navigationTitle(selectedCategory?.name ?? "Browse")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await loadInitial() }
+        .task { if talks.isEmpty && categories.isEmpty { await loadInitial() } }   // keep the place on the way back
     }
 
     // MARK: - Categories View

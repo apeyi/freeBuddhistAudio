@@ -135,7 +135,8 @@ struct DownloadsScreen: View {
         case .complete:
             return AnyView(
                 Button(action: { deleteConfirmCatNum = download.catNum }) {
-                    Image(systemName: "trash").foregroundStyle(.red)
+                    Image(systemName: "trash").foregroundStyle(.red).largerTouchArea(horizontal: 14, vertical: 13)
+                        .accessibilityLabel("Remove download")
                 }
             )
         case .downloading, .pending:
@@ -164,7 +165,8 @@ struct DownloadsScreen: View {
                         Image(systemName: "arrow.clockwise").foregroundStyle(.tint)
                     }
                     Button(action: { deleteConfirmCatNum = download.catNum }) {
-                        Image(systemName: "trash").foregroundStyle(.red)
+                        Image(systemName: "trash").foregroundStyle(.red).largerTouchArea(horizontal: 14, vertical: 13)
+                        .accessibilityLabel("Remove download")
                     }
                 }
             )

@@ -75,6 +75,7 @@ struct HomeScreen: View {
     private var header: some View {
         HStack(spacing: 12) {
             BundleImage(name: "fba_wordmark").scaledToFit().frame(height: 21)
+                .accessibilityHidden(true)   // the name next to it says the same
             Text("free buddhist audio").font(.title3.weight(.medium)).foregroundStyle(FbaColors.black)
                 .accessibilityLabel("Free Buddhist Audio")
             Spacer()
@@ -87,6 +88,7 @@ struct HomeScreen: View {
             }
         }
         .padding(.top, 12)
+        .clearOfWindowButtons()
     }
 
     // MARK: - Featured carousel
@@ -100,11 +102,13 @@ struct HomeScreen: View {
                         Button { open(post) } label: { featuredCard(post, index: index) }
                             .buttonStyle(.plain)
                             .id(index)
-                            .onAppear { featuredIndex = index }
                     }
                 }
                 .padding(.vertical, 6)
                 .padding(.horizontal, FbaDimens.margin)
+            }
+            .onSidewaysScroll { offset in
+                featuredIndex = Carousel.index(offset: offset, cardWidth: 290, spacing: 12, count: featured.count)
             }
             .padding(.horizontal, -FbaDimens.margin)
             HStack(spacing: 8) {
@@ -286,5 +290,26 @@ struct TemplateImage: View {
         } else {
             Color.clear
         }
+    }
+}
+
+private extension View {
+    /// How far a row has been scrolled sideways. Before iOS 18 nothing is reported and the dots
+    /// stay at the first card.
+    @ViewBuilder
+    func onSidewaysScroll(_ action: @escaping (CGFloat) -> Void) -> some View {
+        if #available(iOS 18.0, *) {
+            onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.x + $0.contentInsets.leading }) { _, x in action(x) }
+        } else {
+            self
+        }
+    }
+}
+
+/// Which card of a sideways row is at the front (pure, unit-tested).
+enum Carousel {
+    static func index(offset: CGFloat, cardWidth: CGFloat, spacing: CGFloat, count: Int) -> Int {
+        guard count > 0, offset.isFinite else { return 0 }
+        return min(max(Int((offset / (cardWidth + spacing)).rounded()), 0), count - 1)
     }
 }

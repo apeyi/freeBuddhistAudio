@@ -235,13 +235,14 @@ struct ExploreScreen: View {
         languages = (await langs).filter { $0.code != "en" }.sorted {
             (Self.languageOrder.firstIndex(of: $0.code) ?? 99) < (Self.languageOrder.firstIndex(of: $1.code) ?? 99)
         }
-        if let menu = try? await repo.getMenu() {
+        if startHere.isEmpty, let menu = try? await repo.getMenu() {
             let groups = SiteMenuParser.section(menu, "collections")?.children.dropFirst().prefix(6) ?? []
             startHere = groups.flatMap { $0.hasChildren ? $0.children : [$0] }
                 .compactMap { n in n.collectionSlug.map { ExploreCollection(title: capitalizedFirst(n.label), source: .namedCollection($0)) } }
                 .shuffled().prefix(6).map { $0 }
         }
-        // From the archive: a different year each visit, with enough talks to show.
+        // From the archive: a different year each time the app starts, with enough talks to show.
+        guard archiveTalks.isEmpty else { return }
         let years = await repo.getIndexEntries("years").compactMap { Int($0.title.trimmingCharacters(in: .whitespaces)) }
             .filter { (1965...2019).contains($0) }.shuffled().prefix(4)
         for (i, year) in years.enumerated() {
@@ -262,7 +263,7 @@ struct ExploreScreen: View {
                 HStack {
                     Text(title).font(.title3.weight(.bold)).foregroundStyle(FbaColors.black)
                     Spacer()
-                    if let onSeeAll { Button(seeAll, action: onSeeAll).font(.subheadline.weight(.medium)).foregroundStyle(page.deep) }
+                    if let onSeeAll { Button(action: onSeeAll) { Text(seeAll).largerTouchArea() }.font(.subheadline.weight(.medium)).foregroundStyle(page.deep) }
                 }
                 if let subtitle { Text(subtitle).font(.footnote).foregroundStyle(FbaColors.meta) }
             }
@@ -371,7 +372,7 @@ struct ExploreScreen: View {
                 BundleImage(name: "dharmachakra_gold").frame(width: 20, height: 20)
                 Text("The Digital Legacy").font(.title3.weight(.bold)).foregroundStyle(FbaColors.black)
                 Spacer()
-                Button("See all", action: onDigitalLegacyClick).font(.subheadline.weight(.medium)).foregroundStyle(gold.deep)
+                Button(action: onDigitalLegacyClick) { Text("See all").largerTouchArea() }.font(.subheadline.weight(.medium)).foregroundStyle(gold.deep)
             }
             .padding([.horizontal, .top], 16)
             Text("Sangharakshita's talks, digitally remastered so they can be heard clearly.")

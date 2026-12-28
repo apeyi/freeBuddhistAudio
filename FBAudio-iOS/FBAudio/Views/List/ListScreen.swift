@@ -16,12 +16,17 @@ struct ListScreen: View {
     var onYearClick: (Int) -> Void = { _ in }
 
     @ObservedObject private var player = AudioPlayer.shared
+    @ObservedObject private var downloadManager = DownloadManager.shared
+    /// True while the talks of a series are being looked up for "Download".
+    @State private var isQueueing = false
+    @State private var descriptionExpanded = false
     @State private var page: ListPage?
     @State private var items: [SearchResult] = []
     @State private var isLoading = true
     @State private var isLoadingMore = false
     @State private var hasMore = false
     @State private var error: String?
+    @State private var loadedLanguages: Set<String> = []
     @State private var saved: [String: SeriesProgress.Saved] = [:]
     @State private var showMore = false
     /// The sort chip picked on this page; nil = the list's own default order.
@@ -75,7 +80,12 @@ struct ListScreen: View {
         .miniPlayerClearance()
         .navigationTitle(source.isSeries ? title : "")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
+        // Also runs on the way back from a talk: only a list not loaded yet (or loaded for other
+        // languages) is fetched then, so the listener keeps their place.
+        .task {
+            if page == nil || loadedLanguages != AppSettings.shared.talkLanguages { await load() }
+            else if source.isSeries, let p = page { await loadMoreSeries(speakerSlug: p.speakerSlug, catNum: p.catNum) }
+        }
         .onAppear(perform: loadSaved)
         .onChange(of: player.isPlaying) { _ in loadSaved() }
     }
@@ -206,7 +216,7 @@ struct ListScreen: View {
                 }
             }
             if total > 0 && (subCollections.isEmpty || showAllTalks) {
-                Text(ListRules.talksLabel(total)).font(.subheadline).foregroundStyle(FbaColors.meta)
+                Text(ListRules.countLabel(source, total)).font(.subheadline).foregroundStyle(FbaColors.meta)
                     .padding(.top, subCollections.isEmpty ? 0 : 14)
                 if !sortOptions.isEmpty { sortChips.padding(.top, 2) }
             }
@@ -343,7 +353,9 @@ struct ListScreen: View {
                 .font(.subheadline).foregroundStyle(FbaColors.meta)
             }
             VStack(spacing: 10) {
-                if let resume, items.indices.contains(resume.index) {
+                if let playing = playingIndex {
+                    FbaPrimaryButton(title: "Pause Talk \(playing + 1)", systemImage: "pause.fill") { play(items[playing]) }
+                } else if let resume, items.indices.contains(resume.index) {
                     FbaPrimaryButton(title: "Resume Talk \(resume.index + 1)", systemImage: "play.fill") { play(items[resume.index]) }
                     VStack(spacing: 2) {
                         Text([items[resume.index].title, resume.remainingSeconds.flatMap(PlaybackMath.timeLeftLabel)]
@@ -357,7 +369,7 @@ struct ListScreen: View {
                     FbaPrimaryButton(title: "Play all", systemImage: "play.fill") { if let first = items.first { play(first) } }
                 }
                 HStack(alignment: .top) {
-                    ToolCircle("Download", systemImage: "arrow.down.to.line", accessibilityText: "Download all talks") { downloadAll() }
+                    downloadTool
                     Spacer(minLength: 0)
                     SeriesDonateTool(action: onDonateClick)
                     Spacer(minLength: 0)
@@ -381,7 +393,13 @@ struct ListScreen: View {
                 .padding(.top, 4)
             }
             if let d = page?.description, !d.isEmpty {
-                Text(d).font(.body).lineSpacing(4).foregroundStyle(FbaColors.black).lineLimit(6)
+                Text(d).font(.body).lineSpacing(4).foregroundStyle(FbaColors.black)
+                    .lineLimit(descriptionExpanded ? nil : 6)
+                // About six lines on a phone; a shorter text is all in view anyway.
+                if d.count > 260 {
+                    ListPageLink(title: descriptionExpanded ? "Show less" : "Read more") { descriptionExpanded.toggle() }
+                        .padding(.top, -10)
+                }
             }
         }
         .padding(.bottom, 8)
@@ -393,10 +411,30 @@ struct ListScreen: View {
         return c.url!
     }
 
+    /// The talk of this series that is playing now.
+    private var playingIndex: Int? {
+        player.isPlaying ? items.firstIndex { $0.catNum == player.currentTalk?.catNum } : nil
+    }
+
+    private var downloadTool: some View {
+        let mine = items.compactMap { downloadManager.downloads[$0.catNum] }.filter { !$0.transcriptOnly }
+        let busy = isQueueing || mine.contains { $0.status == .pending || $0.status == .downloading }
+        let label = ListRules.seriesDownloadLabel(total: items.count, done: mine.filter { $0.status == .complete }.count, busy: busy)
+        let all = label == "Downloaded"
+        return ToolCircle(label, systemImage: all ? "checkmark.circle.fill" : "arrow.down.to.line",
+                          accessibilityText: all ? "All talks downloaded" : (busy ? "Downloading, \(label) talks" : "Download all talks")) {
+            if !all && !busy { downloadAll() }
+        }
+    }
+
     private func downloadAll() {
         let talks = items.filter { !$0.isSeries && !$0.isCollection && !$0.isBrowseLink }
+        isQueueing = true
         Task {
-            for item in talks where DownloadManager.shared.downloads[item.catNum] == nil {
+            defer { isQueueing = false }
+            for item in talks {
+                // A transcript on its own is not the talk, and a failed download gets another try.
+                if let entry = downloadManager.downloads[item.catNum], !entry.transcriptOnly, entry.status != .failed { continue }
                 if let talk = await TalkRepository.shared.getTalkDetail(item.catNum) {
                     DownloadManager.shared.startDownload(talk: talk)
                 }
@@ -417,11 +455,13 @@ struct ListScreen: View {
     private func load(sort requested: ListSort? = nil) async {
         isLoading = true
         error = nil
+        let languages = AppSettings.shared.talkLanguages
         do {
             let p = try await ContentRepository.shared.getPage(source, page: 1, sort: requested ?? sort)
             // A sub-collection's header takes the colours of its tile on the parent's page.
             let index = await parentIndex(p)
             page = p
+            loadedLanguages = languages
             items = p.items
             hasMore = p.hasMore
             indexInParent = index

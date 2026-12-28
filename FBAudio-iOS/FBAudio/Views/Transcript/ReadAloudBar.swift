@@ -60,7 +60,8 @@ struct ReadAloudBar: View {
         }
         .padding(.leading, 10)
         .padding(.trailing, 4)
-        .frame(height: 56)
+        .padding(.vertical, 4)
+        .frame(minHeight: 56)   // grows with the text size
         .background(FbaColors.grey50, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.black.opacity(0.06), lineWidth: 1))
         .contentShape(RoundedRectangle(cornerRadius: 12))

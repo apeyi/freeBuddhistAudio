@@ -15,6 +15,24 @@ enum ListRules {
     /// "7 talks", "1 talk".
     static func talksLabel(_ count: Int) -> String { count == 1 ? "1 talk" : "\(count) talks" }
 
+    /// The count under a list's title, named after what it lists: "739 speakers", "39 series", "24 talks".
+    static func countLabel(_ source: ContentSource?, _ count: Int) -> String {
+        guard case .apiCollection(let type, _)? = source else { return talksLabel(count) }
+        switch type {
+        case "speakers": return count == 1 ? "1 speaker" : "\(count) speakers"
+        case "places": return count == 1 ? "1 place" : "\(count) places"
+        case "years": return count == 1 ? "1 year" : "\(count) years"
+        case _ where type == "all_series" || type.hasPrefix("series"): return "\(count) series"
+        default: return talksLabel(count)
+        }
+    }
+
+    /// A series' download button: "Download", "2 of 7" while its talks arrive, then "Downloaded".
+    static func seriesDownloadLabel(total: Int, done: Int, busy: Bool) -> String {
+        if total > 0 && done >= total { return "Downloaded" }
+        return busy ? "\(done) of \(total)" : "Download"
+    }
+
     /// The sort chips a list offers, in order; empty when the list cannot be sorted.
     static func sortOptions(_ source: ContentSource?) -> [ListSort] {
         guard let source else { return [] }

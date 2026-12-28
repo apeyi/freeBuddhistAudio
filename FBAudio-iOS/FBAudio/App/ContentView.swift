@@ -10,6 +10,7 @@ struct ContentView: View {
     /// Debug/CI hook: `-fbaTab N` launch argument opens on tab N (screenshot runs).
     @State private var selectedTab = UserDefaults.standard.integer(forKey: "fbaTab")
     @State private var showPlayer = false
+    @ObservedObject private var keyboard = KeyboardWatcher.shared
     @State private var showLogin = false
     // One stack per tab: a talk opened from a list is pushed on top of that list, and
     // back returns to it at the same scroll position (v1.0 navigation rule).
@@ -52,9 +53,9 @@ struct ContentView: View {
                     onTalkClick: { navigateToDetail($0) },
                     onSeriesClick: { navigate(.list(.seriesByCatNum($0), "")) }
                 )
-                .navigationDestination(for: Route.self) { route in routeView(route) }
+                .navigationDestination(for: Route.self) { route in routeView(route).whiteNavigationBar() }
             }
-            .miniPlayerInset(player: player, isHidden: showPlayer, onOpenReading: openReading) { showPlayer = true }
+            .miniPlayerInset(player: player, isHidden: showPlayer || keyboard.isUp, onOpenReading: openReading) { showPlayer = true }
             .tabItem { Label("Home", systemImage: "house.fill") }
             .tag(Tab.home)
 
@@ -70,9 +71,9 @@ struct ContentView: View {
                     onPodcastClick: { navigate(.podcast($0)) },
                     onPlayEpisode: { player.playById($0) }
                 )
-                .navigationDestination(for: Route.self) { route in routeView(route) }
+                .navigationDestination(for: Route.self) { route in routeView(route).whiteNavigationBar() }
             }
-            .miniPlayerInset(player: player, isHidden: showPlayer, onOpenReading: openReading) { showPlayer = true }
+            .miniPlayerInset(player: player, isHidden: showPlayer || keyboard.isUp, onOpenReading: openReading) { showPlayer = true }
             .tabItem { Label("Explore", systemImage: "square.grid.2x2.fill") }
             .tag(Tab.explore)
 
@@ -89,9 +90,9 @@ struct ContentView: View {
                     onTranscriptClick: { id, query in navigate(.text(id, query)) },
                     onSignIn: { showLogin = true }
                 )
-                .navigationDestination(for: Route.self) { route in routeView(route) }
+                .navigationDestination(for: Route.self) { route in routeView(route).whiteNavigationBar() }
             }
-            .miniPlayerInset(player: player, isHidden: showPlayer, onOpenReading: openReading) { showPlayer = true }
+            .miniPlayerInset(player: player, isHidden: showPlayer || keyboard.isUp, onOpenReading: openReading) { showPlayer = true }
             .tabItem { Label("Search", systemImage: "magnifyingglass") }
             .tag(Tab.search)
 
@@ -108,9 +109,9 @@ struct ContentView: View {
                     onExploreClick: { selectedTab = Tab.explore },
                     onPodcastClick: { navigate(.podcast($0)) }
                 )
-                .navigationDestination(for: Route.self) { route in routeView(route) }
+                .navigationDestination(for: Route.self) { route in routeView(route).whiteNavigationBar() }
             }
-            .miniPlayerInset(player: player, isHidden: showPlayer, onOpenReading: openReading) { showPlayer = true }
+            .miniPlayerInset(player: player, isHidden: showPlayer || keyboard.isUp, onOpenReading: openReading) { showPlayer = true }
             .tabItem { Label("My FBA", systemImage: "person.crop.circle.fill") }
             .tag(Tab.myFba)
         }
@@ -333,6 +334,7 @@ struct ContentView: View {
     // fbaudio://talk/01, fbaudio://series/X04, fbaudio://speaker/Name,
     // and https://(www.)freebuddhistaudio.com/audio/details?num=…  (parity with Android)
     private func handleDeepLink(_ url: URL) {
+        showPlayer = false   // the page would open behind the player
         selectedTab = Tab.home
         if url.scheme == "fbaudio" {
             let id = url.pathComponents.count > 1 ? url.pathComponents[1] : nil
@@ -392,6 +394,11 @@ struct ContentView: View {
                 onDigitalLegacyClick: { navigate(.digitalLegacy) },
                 canDownload: canDownload
             )
+        case .browse(.speaker(let name)):
+            // The same page as every other list: play circles, sort chips, loading as you scroll.
+            ListScreen(source: .speaker(name), initialTitle: name, onItemClick: openItem, onDonateClick: openDonate,
+                       onSpeakerClick: { navigateToBrowse(.speaker($0)) },
+                       onYearClick: { year in navigate(.list(.browse("/browse?y=\(year)"), "Talks from \(String(year))")) })
         case .browse(let mode):
             BrowseScreen(
                 initialMode: mode.toBrowseMode,

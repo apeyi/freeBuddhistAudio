@@ -50,7 +50,9 @@ struct DetailScreen: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .task { loadTalk() }
-        .task { related = await TalkRepository.shared.getRelatedTalks(catNum) }
+        .task { if related == nil { related = await TalkRepository.shared.getRelatedTalks(catNum) } }
+        // Switched in the full-screen player: the page shows the same version.
+        .onChange(of: player.useRemaster) { value in if isActive { useRemaster = value } }
         .alert("Remove download?", isPresented: $showDeleteConfirm) {
             Button("Remove", role: .destructive) { downloadManager.deleteDownload(catNum: catNum) }
             Button("Cancel", role: .cancel) {}
@@ -60,14 +62,15 @@ struct DetailScreen: View {
     }
 
     private func loadTalk() {
-        isLoading = true
+        // Coming back to the page refreshes it in place, so the listener keeps their place.
+        isLoading = talk == nil
         error = nil
         useRemaster = AppSettings.shared.useRemaster(catNum)
         Task {
             // Logged in: fetch fresh so the page carries the account's saved position.
             if let result = await TalkRepository.shared.getTalkDetailForPlayback(catNum) {
                 talk = result
-            } else {
+            } else if talk == nil {
                 error = "Could not load this talk."
             }
             isLoading = false
@@ -543,7 +546,7 @@ private struct ExpandableText: View {
                         .hidden()
                 )
             if expanded || fullHeight > clampedHeight + 1 {
-                Button(expanded ? "Show less" : "Read more") { withAnimation { expanded.toggle() } }
+                Button { withAnimation { expanded.toggle() } } label: { Text(expanded ? "Show less" : "Read more").largerTouchArea() }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(page.deep)
             }

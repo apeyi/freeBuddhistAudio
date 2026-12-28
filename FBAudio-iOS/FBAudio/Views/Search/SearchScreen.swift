@@ -149,7 +149,7 @@ struct SearchScreen: View {
                 }
             if !query.isEmpty {
                 Button { query = ""; results = SearchResults(); hasSearched = false } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(FbaColors.grey500)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(FbaColors.grey500).largerTouchArea(horizontal: 12, vertical: 12)
                 }
                 .accessibilityLabel("Clear search")
             }
