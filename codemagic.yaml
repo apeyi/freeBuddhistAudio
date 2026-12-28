@@ -140,12 +140,32 @@ workflows:
         #   ASC_KEY_B64   = base64 of AuthKey_D7W67V45YF.p8   (App Store Connect API key)
         #   CERT_KEY_B64  = base64 of fba_distribution.key    (distribution signing key)
         - appstore
+        # Group "tile_icons", Secure: the tile icons whose licence forbids a public repo.
+        #   TILE_ICONS_B64 = base64 (one line) of a .tar.gz of fbaudio-shared/tile-icons-private/
+        - tile_icons
       vars:
         BUNDLE_ID: "com.dharmachakra.fba"
     # Manual trigger only — TestFlight builds are deliberate, not every push.
     scripts:
       - name: Install XcodeGen
         script: brew install xcodegen
+
+      - name: Add the private tile icons
+        script: |
+          set -e
+          # Never print the icons: only their number goes into the log.
+          if [ -z "$TILE_ICONS_B64" ]; then echo "ERROR: the secret TILE_ICONS_B64 is missing"; exit 1; fi
+          echo "$TILE_ICONS_B64" | base64 --decode | tar -xz -C fbaudio-shared
+          DIR=fbaudio-shared/tile-icons-private
+          python3 - "$DIR" <<'PY'
+          import json, os, sys
+          folder = sys.argv[1]
+          json.load(open(os.path.join(folder, "icons.json")))
+          icons = [f for f in os.listdir(folder) if f.endswith(".svg")]
+          if len(icons) != 6:
+              sys.exit(f"ERROR: expected 6 private tile icons, found {len(icons)}")
+          print("Private tile icons added:", len(icons))
+          PY
 
       - name: Generate Xcode project
         script: cd FBAudio-iOS && xcodegen generate
@@ -223,6 +243,8 @@ workflows:
         script: |
           set -e
           IPA=$(find FBAudio-iOS/build -name '*.ipa' | head -1)
+          N=$(unzip -Z1 "$IPA" | grep -c "tile-icons-private/.*\.svg$" || true)
+          if [ "$N" != 6 ]; then echo "ERROR: the app has $N of the 6 private tile icons"; exit 1; fi
           echo "Uploading: $IPA"
           xcrun altool --upload-app -f "$IPA" -t ios \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
