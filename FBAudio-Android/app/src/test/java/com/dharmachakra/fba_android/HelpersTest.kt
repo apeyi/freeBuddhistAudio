@@ -82,4 +82,11 @@ class HelpersTest {
         assertEquals("Only one.", firstParagraph("Only one."))
         assertEquals("", firstParagraph("  "))
     }
+
+    @Test
+    fun `copy names a phone or a tablet`() {
+        assertEquals("phone", com.dharmachakra.fba_android.ui.components.deviceWord(411))
+        assertEquals("phone", com.dharmachakra.fba_android.ui.components.deviceWord(599))
+        assertEquals("tablet", com.dharmachakra.fba_android.ui.components.deviceWord(600))
+    }
 }

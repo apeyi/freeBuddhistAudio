@@ -101,15 +101,21 @@ struct Artwork: View {
         // so a wide 4:1 banner at 240pt high claimed ~960pt and pushed the page off-screen.
         Color.clear
             .overlay {
-                if let image {
-                    Image(uiImage: image).resizable().scaledToFill()
-                } else if !ArtworkRule.usable(url) || failed {
-                    BundleImage(name: "various").scaledToFill()
-                } else {
-                    FbaColors.circle
+                Group {
+                    if let image {
+                        Image(uiImage: image).resizable().scaledToFill()
+                    } else if !ArtworkRule.usable(url) || failed {
+                        BundleImage(name: "various").scaledToFill()
+                    } else {
+                        FbaColors.circle
+                    }
                 }
+                // Clipping only hides what sticks out; it still takes taps. A tall portrait in the
+                // player lay over the close button that way. The frame below takes them instead.
+                .allowsHitTesting(false)
             }
             .clipped()
+            .contentShape(Rectangle())
             .task(id: url) {
             image = nil
             failed = false

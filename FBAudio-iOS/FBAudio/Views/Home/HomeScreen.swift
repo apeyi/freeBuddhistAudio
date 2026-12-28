@@ -160,7 +160,7 @@ struct HomeScreen: View {
             // Color.clear sets the size; the photo fills it as an overlay (a scaledToFill image as
             // the layout child would widen the card past the screen).
             Color.clear.frame(height: 240)
-                .overlay { BundleImage(name: "sangharakshita").scaledToFill() }
+                .overlay { BundleImage(name: "sangharakshita").scaledToFill().allowsHitTesting(false) }
                 .clipped()
                 .accessibilityLabel("Sangharakshita")
             VStack(alignment: .leading, spacing: 2) {

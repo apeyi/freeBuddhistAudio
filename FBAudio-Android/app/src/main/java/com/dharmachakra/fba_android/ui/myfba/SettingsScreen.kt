@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clip
+import com.dharmachakra.fba_android.ui.components.thisDevice
 import com.dharmachakra.fba_android.data.remote.api.V2Catalogue
 import com.dharmachakra.fba_android.domain.TalkLanguages
 import androidx.compose.foundation.layout.Column
@@ -113,7 +114,7 @@ fun SettingsScreen(
 
             GroupHeader("Listening history")
             NavRow("Clear listening history", null, { clearHistory = true }, titleColor = FbaColors.destructive)
-            Footnote("Removes the talks you've played and your place in them from this phone.")
+            Footnote("Removes the talks you've played and your place in them from this ${thisDevice()}.")
 
             GroupHeader("Storage")
             NavRow("Downloads", MyFbaRules.formatBytes(state.downloadBytes), onDownloadsClick)
@@ -137,7 +138,7 @@ fun SettingsScreen(
             Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
                 Text("Clear listening history?", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp))
                 Text("This can't be undone.", fontSize = 15.sp, color = FbaColors.meta, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))
-                SheetAction("Clear on this phone", FbaColors.destructive) { viewModel.clearHistory(alsoAccount = false); clearHistory = false }
+                SheetAction("Clear on this ${thisDevice()}", FbaColors.destructive) { viewModel.clearHistory(alsoAccount = false); clearHistory = false }
                 if (auth.loggedIn) {
                     SheetAction("Also clear from my FBA account", FbaColors.destructive) { viewModel.clearHistory(alsoAccount = true); clearHistory = false }
                 }
@@ -150,7 +151,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { removeDownloads = false },
             title = { Text("Remove all downloads?") },
-            text = { Text("${MyFbaRules.downloadsSummary(state.downloadCount, state.downloadBytes)} will be removed from this phone. You can download them again at any time.") },
+            text = { Text("${MyFbaRules.downloadsSummary(state.downloadCount, state.downloadBytes)} will be removed from this ${thisDevice()}. You can download them again at any time.") },
             confirmButton = {
                 TextButton(onClick = { viewModel.removeAllDownloads(); removeDownloads = false }) {
                     Text("Remove", color = FbaColors.destructive)

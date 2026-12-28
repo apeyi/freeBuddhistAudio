@@ -55,7 +55,7 @@ struct DetailScreen: View {
             Button("Remove", role: .destructive) { downloadManager.deleteDownload(catNum: catNum) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes the offline files from your iPhone.")
+            Text("This removes the offline files from your \(ThisDevice.name).")
         }
     }
 

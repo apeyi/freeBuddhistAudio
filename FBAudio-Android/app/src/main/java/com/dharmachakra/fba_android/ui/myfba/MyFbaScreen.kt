@@ -1,5 +1,6 @@
 package com.dharmachakra.fba_android.ui.myfba
 
+import com.dharmachakra.fba_android.ui.components.thisDevice
 import com.dharmachakra.fba_android.domain.PodcastRules
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -272,7 +273,7 @@ private fun AccountSheet(
             Text("Sign out", fontSize = 17.sp, color = FbaColors.destructive,
                 modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onSignOut).padding(vertical = 14.dp))
             HorizontalDivider(color = FbaColors.divider)
-            Text("Signing out keeps your listening history and downloads on this phone.", fontSize = 13.sp,
+            Text("Signing out keeps your listening history and downloads on this ${thisDevice()}.", fontSize = 13.sp,
                 color = FbaColors.meta, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
         }
     }

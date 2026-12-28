@@ -71,7 +71,7 @@ final class AuthRepository: ObservableObject {
         case .unavailable:
             // iOS has not linked the app to FBA's website yet (it checks after an install),
             // so it will not open the sign-in page. Saying nothing looked like a dead button.
-            signInStatus = .failed("Signing in isn't ready on this iPhone yet. Please try again in a little while.")
+            signInStatus = .failed("Signing in isn't ready on this \(ThisDevice.name) yet. Please try again in a little while.")
         case .network:
             signInStatus = .failed("Couldn't finish signing in. Check your connection and try again.")
         case .rejected:

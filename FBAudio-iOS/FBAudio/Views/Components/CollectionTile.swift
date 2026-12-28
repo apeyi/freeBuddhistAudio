@@ -12,7 +12,7 @@ struct CollectionTile: View {
         ZStack(alignment: .bottomLeading) {
             if !imageUrl.isEmpty, let url = URL(string: imageUrl) {
                 AsyncImage(url: url) { image in
-                    image.resizable().aspectRatio(contentMode: .fill)
+                    image.resizable().aspectRatio(contentMode: .fill).allowsHitTesting(false)
                 } placeholder: {
                     generated
                 }
@@ -30,6 +30,7 @@ struct CollectionTile: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 14))
+        .contentShape(RoundedRectangle(cornerRadius: 14))
     }
 
     private var generated: some View {

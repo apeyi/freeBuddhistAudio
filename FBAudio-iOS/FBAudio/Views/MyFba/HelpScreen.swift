@@ -11,7 +11,7 @@ struct HelpScreen: View {
         ("How do I keep my place on another device?",
          "Sign in on My FBA. Your listening history and the place you reached in each talk then follow you to any phone, tablet or freebuddhistaudio.com."),
         ("Can I listen without a connection?",
-         "Yes. Tap Download on a talk's page and it's saved to this iPhone. You'll find it in My FBA, Downloads. To save mobile data, turn on Download over Wi-Fi only in Settings."),
+         "Yes. Tap Download on a talk's page and it's saved to this \(ThisDevice.name). You'll find it in My FBA, Downloads. To save mobile data, turn on Download over Wi-Fi only in Settings."),
         ("How do I hear Order talks and seminar transcripts?",
          "Order talks and Sangharakshita's seminar transcripts are for Order members. Sign in with your Triratna account and they appear in the app."),
         ("A talk won't play. What can I try?",

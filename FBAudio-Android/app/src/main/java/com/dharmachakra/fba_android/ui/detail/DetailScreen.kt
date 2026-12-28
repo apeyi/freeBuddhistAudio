@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dharmachakra.fba_android.ui.components.thisDevice
 import com.dharmachakra.fba_android.BuildConfig
 import com.dharmachakra.fba_android.R
 import com.dharmachakra.fba_android.data.local.DownloadStatus
@@ -253,7 +254,7 @@ fun DetailScreen(
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text("Remove download?") },
-            text = { Text("This removes the offline files from your phone.") },
+            text = { Text("This removes the offline files from your ${thisDevice()}.") },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteDownload()

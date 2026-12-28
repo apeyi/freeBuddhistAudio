@@ -151,6 +151,8 @@ final class HandsOnTests: XCTestCase {
             note("switch before: \(String(describing: toggle.value))")
             flip(toggle)
             Thread.sleep(forTimeInterval: 1)
+            // Still followed from an earlier run: that turned it off, so turn it on again.
+            if toggle.value as? String == "0" { flip(toggle); Thread.sleep(forTimeInterval: 1) }
             note("switch after: \(String(describing: toggle.value))")
             snap("follow-sheet-switched")
         }
@@ -182,16 +184,19 @@ final class HandsOnTests: XCTestCase {
         if tap(buttonStarting("Sleep timer"), "Sleep timer") {
             Thread.sleep(forTimeInterval: 2)
             snap("sleep-sheet")
-            let option = app.buttons.matching(NSPredicate(format: "label CONTAINS '15'")).firstMatch
-            if option.waitForExistence(timeout: 5) { option.tap() } else { note("no 15 minute option found; see the tree") }
+            let option = app.buttons.matching(NSPredicate(format: "label == '15 minutes'")).firstMatch
+            if expect(option, "15 minutes option", timeout: 5) { option.tap() }
             Thread.sleep(forTimeInterval: 2)
+            if app.navigationBars["Sleep timer"].exists { problem("the sleep timer sheet did not close") }
             snap("sleep-set")
         }
         if button("Pause").exists { button("Pause").tap() }
         tap(button("Close player"), "Close player")
 
+        guard waitUntil("the player closed", timeout: 10, { !self.button("Close player").exists }) else { return }
+
         // Explore puts a followed podcast first; My FBA lists it.
-        app.tabBars.buttons["My FBA"].tap()
+        tab("My FBA").tap()
         Thread.sleep(forTimeInterval: 3)
         snap("myfba-with-followed-podcast")
     }
@@ -247,7 +252,7 @@ final class HandsOnTests: XCTestCase {
         snap("reading-aloud-12s-later")
 
         // The bar stays while browsing elsewhere.
-        app.tabBars.buttons["Home"].tap()
+        tab("Home").tap()
         Thread.sleep(forTimeInterval: 3)
         snap("reading-aloud-on-home")
         note("still reading on Home: \(readingBarPause.exists)")
@@ -428,8 +433,8 @@ final class HandsOnTests: XCTestCase {
         tap(button("Close player"), "Close player")
         Thread.sleep(forTimeInterval: 3)
 
-        app.tabBars.buttons["My FBA"].tap()
-        guard waitUntil("My FBA tab is selected", timeout: 10, { self.app.tabBars.buttons["My FBA"].isSelected }) else { return }
+        tab("My FBA").tap()
+        guard waitUntil("My FBA tab is selected", timeout: 10, { self.tab("My FBA").isSelected }) else { return }
         app.swipeUp()
         Thread.sleep(forTimeInterval: 1)
         snap("myfba-library")
@@ -437,6 +442,22 @@ final class HandsOnTests: XCTestCase {
         guard expect(app.navigationBars["Downloads"], "Downloads screen", timeout: 10) else { return }
         Thread.sleep(forTimeInterval: 2)
         snap("downloads-screen")
+    }
+
+    /// The player closes whatever shape its picture has. Portraits stick out above their frame, and
+    /// the hidden part used to lie over the close button and take its taps (wide screens, Dec 2026).
+    @MainActor
+    func test12PlayerClosesWithAPortrait() {
+        for link in ["fbaudio://talk/LOC7132", "fbaudio://talk/131"] {
+            start(["-fbaDeepLink", link])
+            guard expect(detailPlay, "Play button on \(link)", timeout: 45) else { return }
+            detailPlay.tap()
+            guard waitUntil("it plays", timeout: 60, { self.miniIsPlaying }), openPlayer() else { return }
+            Thread.sleep(forTimeInterval: 2)
+            tap(button("Close player"), "Close player")
+            guard waitUntil("the player closed", timeout: 10, { !self.button("Close player").exists }) else { return }
+            if miniButton.exists { miniButton.tap() }
+        }
     }
 
     // MARK: - Update screen
@@ -448,7 +469,7 @@ final class HandsOnTests: XCTestCase {
         guard expect(text("Please update the app"), "update screen", timeout: 45) else { return }
         guard expect(button("Update"), "Update button") else { return }
         Thread.sleep(forTimeInterval: 1)
-        if app.tabBars.firstMatch.exists { problem("the tab bar is still there behind the update screen") }
+        if tab("Explore").exists { problem("the tab bar is still there behind the update screen") }
         snap("update-screen")
         button("Update").tap()
         Thread.sleep(forTimeInterval: 6)
@@ -461,7 +482,7 @@ final class HandsOnTests: XCTestCase {
     @MainActor
     func test10Browse() {
         start([])
-        guard expect(app.tabBars.buttons["Explore"], "tab bar", timeout: 30) else { return }
+        guard expect(tab("Explore"), "tab bar", timeout: 30) else { return }
         Thread.sleep(forTimeInterval: 6)
         snap("home")
         app.swipeUp()
@@ -471,7 +492,7 @@ final class HandsOnTests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
         snap("home-3", tree: false)
 
-        app.tabBars.buttons["Explore"].tap()
+        tab("Explore").tap()
         Thread.sleep(forTimeInterval: 8)
         snap("explore")
         for page in 2...6 {
@@ -586,6 +607,12 @@ private extension HandsOnTests {
 
     func element(_ label: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    /// One of the app's tabs. iPhones have a tab bar at the bottom; iPads (iOS 18 and later) show
+    /// the tabs as plain buttons at the top.
+    func tab(_ label: String) -> XCUIElement {
+        app.tabBars.firstMatch.exists ? app.tabBars.buttons[label] : app.buttons[label].firstMatch
     }
 
     func button(_ label: String) -> XCUIElement {

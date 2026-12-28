@@ -252,7 +252,7 @@ struct MyFbaScreen: View {
                     Text("Sign out").foregroundStyle(FbaColors.destructive).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 14)
                 }
                 Divider()
-                Text("Signing out keeps your listening history and downloads on this iPhone.")
+                Text("Signing out keeps your listening history and downloads on this \(ThisDevice.name).")
                     .font(.footnote).foregroundStyle(FbaColors.meta).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
             }
             .padding(.top, 8)
@@ -303,7 +303,7 @@ struct MyFbaAvatar: View {
     var body: some View {
         Group {
             if !url.isEmpty, let u = URL(string: url) {
-                AsyncImage(url: u) { image in image.resizable().aspectRatio(contentMode: .fill) }
+                AsyncImage(url: u) { image in image.resizable().aspectRatio(contentMode: .fill).allowsHitTesting(false) }
                     placeholder: { page.tint }
             } else {
                 ZStack {

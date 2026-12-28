@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dharmachakra.fba_android.ui.components.thisDevice
 import com.dharmachakra.fba_android.BuildConfig
 import com.dharmachakra.fba_android.ui.components.ReportProblem
 import com.dharmachakra.fba_android.ui.components.ReportProblemSheet
@@ -55,11 +56,11 @@ import com.dharmachakra.fba_android.ui.theme.FbaColors
 const val HELP_PAGES_URL = "https://www.freebuddhistaudio.com/page/help-and-info"
 
 /** Draft copy for Dharmachakra to edit (SPEC "My FBA, Help and support"). */
-private val QUESTIONS = listOf(
+private fun questions(device: String) = listOf(
     "How do I keep my place on another device?" to
         "Sign in on My FBA. Your listening history and the place you reached in each talk then follow you to any phone, tablet or freebuddhistaudio.com.",
     "Can I listen without a connection?" to
-        "Yes. Tap Download on a talk's page and it's saved to this phone. You'll find it in My FBA, Downloads. To save mobile data, turn on Download over Wi-Fi only in Settings.",
+        "Yes. Tap Download on a talk's page and it's saved to this $device. You'll find it in My FBA, Downloads. To save mobile data, turn on Download over Wi-Fi only in Settings.",
     "How do I hear Order talks and seminar transcripts?" to
         "Order talks and Sangharakshita's seminar transcripts are for Order members. Sign in with your Triratna account and they appear in the app.",
     "A talk won't play. What can I try?" to
@@ -101,7 +102,7 @@ fun HelpScreen(
                 modifier = Modifier.padding(horizontal = PageMargin).padding(bottom = 12.dp))
 
             GroupHeader("Common questions")
-            QUESTIONS.forEachIndexed { i, (q, a) ->
+            questions(thisDevice()).forEachIndexed { i, (q, a) ->
                 Column(
                     Modifier.fillMaxWidth().animateContentSize()
                         .clickable(role = Role.Button) { open = if (open == i) null else i }

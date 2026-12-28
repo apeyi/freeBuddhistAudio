@@ -33,7 +33,7 @@ struct ReadAloudBar: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(FbaColors.black)
                     .lineLimit(1)
-                Text(UIDevice.current.userInterfaceIdiom == .pad ? "Read aloud · iPad voice" : "Read aloud · iPhone voice")
+                Text("Read aloud · \(ThisDevice.name) voice")
                     .font(.footnote)
                     .foregroundStyle(FbaColors.meta)
                     .lineLimit(1)

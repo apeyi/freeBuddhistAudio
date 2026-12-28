@@ -29,7 +29,7 @@ struct TalkCard: View {
                 HStack(spacing: 12) {
                     if !imageUrl.isEmpty {
                         AsyncImage(url: URL(string: imageUrl)) { image in
-                            image.resizable().aspectRatio(contentMode: .fill)
+                            image.resizable().aspectRatio(contentMode: .fill).allowsHitTesting(false)
                         } placeholder: {
                             Color.gray.opacity(0.3)
                         }

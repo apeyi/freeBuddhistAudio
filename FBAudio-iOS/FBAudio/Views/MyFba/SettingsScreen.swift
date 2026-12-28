@@ -35,11 +35,11 @@ struct SettingsScreen: View {
 
     private var historyFootnote: String {
         guard FeatureFlags.iCloudSync else {
-            return "Removes the talks you've played and your place in them from this iPhone."
+            return "Removes the talks you've played and your place in them from this \(ThisDevice.name)."
         }
         return "When on, your listening history, talk languages, autoplay choice, followed podcasts and "
             + "remastered choices are kept in your own iCloud, so they follow you to your other Apple devices. "
-            + "Clearing removes the talks you've played and your place in them from this iPhone and iCloud."
+            + "Clearing removes the talks you've played and your place in them from this \(ThisDevice.name) and iCloud."
     }
 
     var body: some View {
@@ -99,7 +99,7 @@ struct SettingsScreen: View {
         .task { languages = await ContentRepository.shared.getLanguages() }
         // Action sheet (SPEC): clear on this iPhone; when signed in, also from the FBA account; Cancel.
         .confirmationDialog("Clear listening history?", isPresented: $clearHistory, titleVisibility: .visible) {
-            Button(FeatureFlags.iCloudSync ? "Clear on this iPhone and iCloud" : "Clear on this iPhone", role: .destructive) {
+            Button(FeatureFlags.iCloudSync ? "Clear on this \(ThisDevice.name) and iCloud" : "Clear on this \(ThisDevice.name)", role: .destructive) {
                 clear(alsoAccount: false)
             }
             if auth.state.loggedIn {
@@ -113,7 +113,7 @@ struct SettingsScreen: View {
             Button("Remove", role: .destructive) { downloadManager.deleteAllDownloads() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("\(MyFbaRules.downloadsSummary(count: completed.count, bytes: bytes)) will be removed from this iPhone. You can download them again at any time.")
+            Text("\(MyFbaRules.downloadsSummary(count: completed.count, bytes: bytes)) will be removed from this \(ThisDevice.name). You can download them again at any time.")
         }
     }
 
