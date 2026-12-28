@@ -23,7 +23,8 @@ interface TalkDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTalks(talks: List<TalkEntity>)
 
-    @Query("DELETE FROM talks WHERE cachedAt < :before")
+    /** Details of downloaded talks stay however old they are: offline there is nowhere else to get them. */
+    @Query("DELETE FROM talks WHERE cachedAt < :before AND catNum NOT IN (SELECT catNum FROM downloads)")
     suspend fun deleteOlderThan(before: Long)
 
     @Query("SELECT catNum, imageUrl FROM talks WHERE catNum IN (:catNums)")

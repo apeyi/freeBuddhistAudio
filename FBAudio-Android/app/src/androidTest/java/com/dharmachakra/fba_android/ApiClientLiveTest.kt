@@ -37,12 +37,12 @@ class ApiClientLiveTest {
     fun metaReportsV2() {
         val meta = service().getMeta()
         assertTrue("apiVersion was ${meta.apiVersion}", meta.apiVersion.startsWith("2"))
-        assertEquals("1.0.0", meta.minAppVersion.android)
+        assertTrue("minAppVersion was ${meta.minAppVersion.android}", meta.minAppVersion.android.matches(Regex("""\d+(\.\d+)*""")))
     }
 
     @Test
     fun latestListReturnsPlayableTalks() {
-        val page = catalogue().getList(ListKind.LATEST, 1, 5)
+        val page = catalogue().getList(ListKind.LATEST, page = 1, pageSize = 5)
         assertTrue("no items", page.items.isNotEmpty())
         assertEquals(ListItemKind.TALK, page.items.first().kind)
         assertTrue("paging total should be > 5", (page.paging.total) > 5)

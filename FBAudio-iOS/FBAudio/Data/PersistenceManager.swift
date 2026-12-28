@@ -7,39 +7,71 @@ class PersistenceManager {
     private let defaults = UserDefaults.standard
     private let fileManager = FileManager.default
 
-    private var cacheDir: URL {
-        fileManager.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("talks")
-    }
+    private let cacheDir: URL
+    /// The same folder as `DownloadManager`'s audio.
+    private let downloadsDir: URL
 
-    init() {
+    /// The folders are given only by the tests.
+    init(caches: URL? = nil, documents: URL? = nil) {
+        cacheDir = (caches ?? fileManager.urls(for: .cachesDirectory, in: .userDomainMask)[0])
+            .appendingPathComponent("talks")
+        downloadsDir = (documents ?? fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0])
+            .appendingPathComponent("downloads")
         try? fileManager.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+        keepDetailsOfOlderDownloads() // before the prune, which would delete them
         pruneTalkCache()
         pruneStalePlaybackKeys()
     }
 
     // MARK: - Talk Cache
 
-    private func cacheFileName(_ catNum: String) -> String {
-        // Sanitized: catNums can arrive from deep links, and raw values would be
-        // interpreted as path components.
-        let safe = catNum.replacing(/[^a-zA-Z0-9_-]/, with: "")
-        return "\(safe).json"
+    // Sanitized: catNums can arrive from deep links, and raw values would be
+    // interpreted as path components.
+    private func safeName(_ catNum: String) -> String {
+        catNum.replacing(/[^a-zA-Z0-9_-]/, with: "")
+    }
+
+    private func cacheUrl(_ catNum: String) -> URL {
+        cacheDir.appendingPathComponent("\(safeName(catNum)).json")
+    }
+
+    private func downloadDetailsUrl(_ catNum: String) -> URL {
+        downloadsDir.appendingPathComponent(DownloadRules.detailsFileName(safeName(catNum)))
     }
 
     /// Cache under the REQUESTED catNum, not the one in the response — any
     /// casing/format difference between them made every lookup a cache miss.
     func cacheTalk(_ talk: Talk, key: String) {
-        let url = cacheDir.appendingPathComponent(cacheFileName(key))
-        if let data = try? JSONEncoder().encode(talk) {
-            try? data.write(to: url)
-        }
+        guard let data = try? JSONEncoder().encode(talk) else { return }
+        try? data.write(to: cacheUrl(key))
+        let kept = downloadDetailsUrl(key)
+        if fileManager.fileExists(atPath: kept.path) { try? data.write(to: kept, options: .atomic) }
+    }
+
+    /// Keep a downloaded talk's details next to its audio. iOS may empty the cache whenever
+    /// storage runs low, and without the details a downloaded talk can't be opened offline.
+    /// `DownloadManager` deletes them together with the audio.
+    func keepDetailsWithDownload(_ talk: Talk) {
+        guard let data = try? JSONEncoder().encode(talk) else { return }
+        try? data.write(to: downloadDetailsUrl(talk.catNum), options: .atomic)
     }
 
     func getCachedTalk(_ catNum: String) -> Talk? {
-        let url = cacheDir.appendingPathComponent(cacheFileName(catNum))
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(Talk.self, from: data)
+        for url in [cacheUrl(catNum), downloadDetailsUrl(catNum)] {
+            if let data = try? Data(contentsOf: url), let talk = try? JSONDecoder().decode(Talk.self, from: data) {
+                return talk
+            }
+        }
+        return nil
+    }
+
+    private func keepDetailsOfOlderDownloads() {
+        let downloads = (try? fileManager.contentsOfDirectory(atPath: downloadsDir.path)) ?? []
+        guard !downloads.isEmpty else { return }
+        let cached = (try? fileManager.contentsOfDirectory(atPath: cacheDir.path)) ?? []
+        for name in DownloadRules.missingDetails(downloadFiles: downloads, cacheFiles: cached) {
+            try? fileManager.copyItem(at: cacheUrl(name), to: downloadDetailsUrl(name))
+        }
     }
 
     /// Drop cached talk files older than 30 days (mirrors Android's prune).

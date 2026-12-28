@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dharmachakra.fba_android.api.apis.CatalogueApi
 import com.dharmachakra.fba_android.api.apis.MeApi
+import com.dharmachakra.fba_android.data.auth.Pkce
 import com.dharmachakra.fba_android.data.auth.TokenStore
 import com.dharmachakra.fba_android.data.auth.V2Auth
 import com.dharmachakra.fba_android.data.remote.api.ApiHeadersInterceptor
@@ -18,6 +19,7 @@ import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -25,7 +27,7 @@ import org.junit.Test
 
 /**
  * End-to-end v2 login against the LIVE API with the test account. Drives the
- * authorize → Triratna SSO → `fbaudio://auth?code=` redirect headlessly (the
+ * authorize → Triratna SSO → `/app/auth?code=` redirect headlessly (the
  * Custom Tab's job in the real app), then exchanges, reads /me, fetches an
  * authed talk and refreshes — proving the whole Phase 2 chain.
  *
@@ -54,10 +56,8 @@ class V2AuthLiveTest {
     }
 
     @Test fun fullLoginFlow() = runBlocking {
-        val (authorizeUri, pending) = v2Auth.authorizeUrl()
-        val code = headlessAuthorize(authorizeUri.toString())
-        val redirect = Uri.parse("${V2Auth.REDIRECT_URI}?code=$code&state=${pending.state}")
-        assertTrue("code exchange failed", v2Auth.completeAuthorization(redirect, pending))
+        val redirect = headlessAuthorize(v2Auth.beginAuthorization().toString())
+        assertEquals("code exchange failed", V2Auth.Outcome.OK, v2Auth.completeAuthorization(redirect))
         assertTrue("no tokens stored", tokenStore.isLoggedIn)
 
         // authed client (bearer + refresh), as the app wires it
@@ -75,12 +75,12 @@ class V2AuthLiveTest {
         assertTrue("talk has no tracks", talk.tracks.isNotEmpty())
 
         // refresh rotates and still works
-        assertTrue("refresh failed", v2Auth.refresh())
+        assertEquals("refresh failed", V2Auth.Outcome.OK, v2Auth.refreshBlocking(tokenStore.accessToken()))
         assertTrue("still logged in after refresh", tokenStore.isLoggedIn)
     }
 
-    /** Follow authorize redirects + SSO forms until the fbaudio:// redirect, return the code. */
-    private fun headlessAuthorize(startUrl: String): String {
+    /** Follow authorize redirects + SSO forms until the return link to the app, and return it. */
+    private fun headlessAuthorize(startUrl: String): Uri {
         val jar = object : CookieJar {
             val store = HashMap<String, MutableMap<String, Cookie>>()
             override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
@@ -98,7 +98,7 @@ class V2AuthLiveTest {
                 if (resp.code in 300..399) {
                     val loc = resp.header("Location") ?: error("redirect without Location at $url")
                     val abs = resp.request.url.resolve(loc)?.toString() ?: loc
-                    if (abs.startsWith("fbaudio://")) return Uri.parse(abs).getQueryParameter("code") ?: error("no code in $abs")
+                    if (abs.startsWith(Pkce.REDIRECT_URI)) return Uri.parse(abs)
                     url = abs; request = Request.Builder().url(url).build()
                 } else {
                     val base = resp.request.url.toString()

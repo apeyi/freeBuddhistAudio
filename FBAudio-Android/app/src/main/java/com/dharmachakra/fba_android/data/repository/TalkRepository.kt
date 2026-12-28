@@ -29,7 +29,7 @@ class TalkRepository @Inject constructor(
     private val browseCache = LinkedHashMap<String, List<SearchResult>>(16, 0.75f, true)
 
     init {
-        // Prune talks cached more than 30 days ago on startup
+        // Prune talks cached more than 30 days ago on startup, except downloaded ones
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             val thirtyDaysAgo = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
             talkDao.deleteOlderThan(thirtyDaysAgo)

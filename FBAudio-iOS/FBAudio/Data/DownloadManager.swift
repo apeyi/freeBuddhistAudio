@@ -185,6 +185,7 @@ class DownloadManager: ObservableObject {
 
         // Ensure downloads directory exists
         try? FileManager.default.createDirectory(at: downloadsDir, withIntermediateDirectories: true)
+        PersistenceManager.shared.keepDetailsWithDownload(talk)
 
         if transcriptOnly {
             do {
