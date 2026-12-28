@@ -141,6 +141,7 @@ final class ReadAloud: ObservableObject {
         guard hasRemoteControls, let s = state else { return }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = Self.nowPlayingInfo(
             s, artwork: artwork?.url == s.imageUrl ? artwork?.image : nil)
+        MPNowPlayingInfoCenter.default().playbackState = s.speaking ? .playing : .paused
     }
 
     /// What the lock screen shows for a text. A reading has no length, so there is no time line.

@@ -38,7 +38,8 @@ targets:
           - webcredentials:www.freebuddhistaudio.com
         # Listening history and a few preferences in the listener's own iCloud (CloudSync).
         com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(CFBundleIdentifier)
-        # The app in the car (CarPlaySceneDelegate). Granted by Apple to FBA's account.
+        # The app in the car (CarPlaySceneDelegate). TestFlight builds drop this while the profile
+        # does not have it (codemagic.yaml).
         com.apple.developer.carplay-audio: true
     info:
       path: FBAudio/Resources/Info.plist

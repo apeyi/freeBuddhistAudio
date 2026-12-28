@@ -44,12 +44,6 @@ final class CarPlayMenu: NSObject, CPInterfaceControllerDelegate {
     func start() {
         interface.delegate = self
         sangharakshita.updateSections([section(SharedDataLoader.sangharakshitaSeries.map(seriesItem))])
-        CPNowPlayingTemplate.shared.updateNowPlayingButtons([
-            CPNowPlayingPlaybackRateButton { [weak self] _ in
-                guard let self else { return }
-                self.player.setPlaybackSpeed(CarPlayRules.nextSpeed(after: self.player.playbackSpeed))
-            },
-        ])
         interface.setRootTemplate(CPTabBarTemplate(templates: [recent, downloads, sangharakshita, latest]),
                                   animated: false, completion: nil)
 
@@ -62,6 +56,10 @@ final class CarPlayMenu: NSObject, CPInterfaceControllerDelegate {
                 self?.markPlaying()
             }
             .store(in: &observers)
+        player.$playbackSpeed.removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.showSpeedButton($0) }
+            .store(in: &observers)
         DownloadManager.shared.$downloads
             .map { CarPlayRules.downloads(Array($0.values)) }
             .removeDuplicates()
@@ -69,6 +67,36 @@ final class CarPlayMenu: NSObject, CPInterfaceControllerDelegate {
             .sink { [weak self] rows in self?.show(rows, in: self?.downloads) }
             .store(in: &observers)
         loadLatest()
+    }
+
+    /// Our own button: CarPlay's CPNowPlayingPlaybackRateButton read "0×", playing or paused.
+    private func showSpeedButton(_ speed: Float) {
+        let button = CPNowPlayingImageButton(image: Self.picture(ofSpeed: speed)) { [weak self] _ in
+            guard let self else { return }
+            self.player.setPlaybackSpeed(CarPlayRules.nextSpeed(after: self.player.playbackSpeed))
+        }
+        CPNowPlayingTemplate.shared.updateNowPlayingButtons([button])
+    }
+
+    /// The speed as a picture. The button is a small square (20 x 20 points), so the digits are
+    /// narrow and as large as fits, and "×" is only there when there is room ("1×", "2×").
+    private static func picture(ofSpeed speed: Float) -> UIImage {
+        let label = PlayerScreen.speedLabel(speed)
+        let shown = label.count > 2 ? String(label.dropLast()) : label
+        let size = CPNowPlayingButtonMaximumImageSize
+        var fontSize = size.height * 1.1
+        func text() -> NSAttributedString {
+            NSAttributedString(string: shown, attributes: [
+                .font: UIFont.systemFont(ofSize: fontSize, weight: .heavy, width: .compressed),
+            ])
+        }
+        while text().size().width > size.width, fontSize > 6 { fontSize -= 0.5 }
+        let drawn = text(), box = drawn.size()
+        let image = UIGraphicsImageRenderer(size: size).image { _ in
+            drawn.draw(at: CGPoint(x: (size.width - box.width) / 2, y: (size.height - box.height) / 2))
+        }
+        image.accessibilityLabel = "Playback speed \(label)"
+        return image.withRenderingMode(.alwaysTemplate)
     }
 
     // MARK: - Lists
@@ -202,8 +230,8 @@ enum CarPlayArtwork {
     @MainActor
     static func image(_ address: String) async -> UIImage? {
         if let known = cache.object(forKey: address as NSString) { return known }
-        guard let url = URL(string: address), let (data, _) = try? await URLSession.shared.data(from: url),
-              let full = UIImage(data: data) else { return nil }
+        // The app's own loader: pictures stored as a circle are cropped inside it, as everywhere else.
+        guard let full = await ArtworkLoader.shared.image(for: address, aspect: 1) else { return nil }
         let size = CPListItem.maximumImageSize
         guard let small = await full.byPreparingThumbnail(ofSize: fill(full.size, size)) else { return nil }
         // Square, from the middle.

@@ -197,6 +197,8 @@ workflows:
           if [ "$HAS_CARPLAY" = no ]; then
             echo "WARNING: the profile has no CarPlay permission. Building WITHOUT CarPlay."
             /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.carplay-audio" FBAudio/FBAudio.entitlements
+            # The car's screen goes too: without the permission it crashes when a car connects.
+            /usr/libexec/PlistBuddy -c "Delete :UIApplicationSceneManifest" FBAudio/Resources/Info.plist
           fi
 
           # 3. Unique, increasing build number. Ask App Store Connect for the

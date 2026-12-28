@@ -332,6 +332,9 @@ class AudioPlayer: ObservableObject {
                 // Buffering: intends to play but isn't yet. Drives a spinner so a
                 // momentarily-silent stream reads as loading, not stuck.
                 self.isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+                // Playback starts a moment after play(): without this the lock screen and the car
+                // went on showing a paused talk at the position it started from.
+                self.updateNowPlayingInfo()
             }
         }
 
@@ -701,10 +704,9 @@ class AudioPlayer: ObservableObject {
          center.previousTrackCommand, center.changePlaybackPositionCommand]
     }
 
-    /// The rate is 0 while paused. The chosen speed goes along as the default rate, or CarPlay's
-    /// speed button reads "0x" for a paused talk.
+    /// The rate is 0 while paused; the chosen speed goes along as the default rate.
     nonisolated static func rates(isPlaying: Bool, speed: Float) -> [String: Any] {
-        [MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? speed : 0,
+        [MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? speed : Float(0),
          MPNowPlayingInfoPropertyDefaultPlaybackRate: speed]
     }
 
@@ -725,6 +727,8 @@ class AudioPlayer: ObservableObject {
             info[MPMediaItemPropertyArtwork] = nowPlayingArtwork
         }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        // Said outright: the car's play button otherwise showed "paused" after a talk had started.
+        MPNowPlayingInfoCenter.default().playbackState = isPlaying ? .playing : .paused
 
         // Fetch artwork lazily the first time we see a new talk's image, then refresh
         if nowPlayingArtworkUrl != talk.imageUrl, !talk.imageUrl.isEmpty {

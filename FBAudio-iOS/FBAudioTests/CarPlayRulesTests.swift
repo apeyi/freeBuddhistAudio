@@ -47,7 +47,7 @@ final class CarPlayRulesTests: XCTestCase {
         XCTAssertEqual(CarPlayArtwork.fill(.zero, CGSize(width: 50, height: 50)), CGSize(width: 50, height: 50))
     }
 
-    func testAPausedTalkKeepsItsSpeedForTheSpeedButton() {
+    func testAPausedTalkStillReportsItsChosenSpeed() {
         let paused = AudioPlayer.rates(isPlaying: false, speed: 1.5)
         XCTAssertEqual(paused[MPNowPlayingInfoPropertyPlaybackRate] as? Float, 0)
         XCTAssertEqual(paused[MPNowPlayingInfoPropertyDefaultPlaybackRate] as? Float, 1.5)
