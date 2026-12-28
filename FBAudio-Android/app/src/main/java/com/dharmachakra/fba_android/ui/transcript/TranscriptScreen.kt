@@ -1,5 +1,7 @@
 package com.dharmachakra.fba_android.ui.transcript
 
+import androidx.compose.foundation.layout.FlowRow
+import com.dharmachakra.fba_android.ui.components.CapTextSize
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -215,6 +217,7 @@ private fun BackRow(onBack: () -> Unit) {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun Header(
     doc: TranscriptDoc,
@@ -245,7 +248,7 @@ private fun Header(
             }
             Text(doc.kindLabel, fontSize = 15.sp, color = FbaColors.meta)
         }
-        Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+        CapTextSize { FlowRow(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // The play option comes first, filled: Listen when there is audio, else Read aloud.
             if (canListen) {
                 ReaderTool(if (isTalkPlaying) "Pause" else "Listen", if (isTalkPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
@@ -273,7 +276,7 @@ private fun Header(
                 }
             }
             if (doc.webUrl.isNotBlank()) ReaderTool("Share", Icons.Default.Share, onClick = onShare)
-        }
+        } }
         HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 12.dp), color = FbaColors.divider)
     }
 }
@@ -302,7 +305,7 @@ private fun ReaderTool(
             else if (glyph != null) Text(glyph, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = accent)
         }
         Spacer(Modifier.height(6.dp))
-        Text(label, fontSize = 12.sp, color = Color(0xFF3D3D3D))
+        Text(label, fontSize = 12.sp, color = Color(0xFF3D3D3D), maxLines = 1, softWrap = false)
     }
 }
 

@@ -1,8 +1,10 @@
 package com.dharmachakra.fba_android.ui.myfba
 
+import com.dharmachakra.fba_android.ui.components.FbaSheet
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,6 +67,8 @@ fun SettingsScreen(
     onDownloadsClick: () -> Unit = {},
     onContactSupport: () -> Unit = {},
     onPrivacyPolicy: () -> Unit = {},
+    /** The history is gone: also clear a talk waiting in the Now Playing bar. */
+    onHistoryCleared: () -> Unit = {},
     viewModel: MyFbaViewModel = hiltViewModel(),
 ) {
     val talkLanguages by viewModel.talkLanguages.collectAsStateWithLifecycle()
@@ -134,13 +138,13 @@ fun SettingsScreen(
 
     if (clearHistory) {
         // Action sheet (SPEC): clear on this phone; when signed in, also from the FBA account; Cancel.
-        ModalBottomSheet(onDismissRequest = { clearHistory = false }, containerColor = Color.White) {
-            Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
+        FbaSheet({ clearHistory = false }) {
+            Column {
                 Text("Clear listening history?", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp))
                 Text("This can't be undone.", fontSize = 15.sp, color = FbaColors.meta, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))
-                SheetAction("Clear on this ${thisDevice()}", FbaColors.destructive) { viewModel.clearHistory(alsoAccount = false); clearHistory = false }
+                SheetAction("Clear on this ${thisDevice()}", FbaColors.destructive) { viewModel.clearHistory(alsoAccount = false); onHistoryCleared(); clearHistory = false }
                 if (auth.loggedIn) {
-                    SheetAction("Also clear from my FBA account", FbaColors.destructive) { viewModel.clearHistory(alsoAccount = true); clearHistory = false }
+                    SheetAction("Also clear from my FBA account", FbaColors.destructive) { viewModel.clearHistory(alsoAccount = true); onHistoryCleared(); clearHistory = false }
                 }
                 SheetAction("Cancel", FbaColors.black) { clearHistory = false }
             }
@@ -220,7 +224,7 @@ private fun TalkLanguagesPage(
 private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Column {
         Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!checked) }.padding(horizontal = PageMargin, vertical = 8.dp),
+            Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange).padding(horizontal = PageMargin, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(title, fontSize = 17.sp, color = FbaColors.black, modifier = Modifier.weight(1f))

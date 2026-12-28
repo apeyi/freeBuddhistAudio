@@ -62,12 +62,16 @@ struct HomeScreen: View {
         .miniPlayerClearance()
         .navigationBarHidden(true)
         .statusBarScrim()
-        .task {
-            async let legacy = ContentRepository.shared.getDigitalLegacy()
-            async let posts = ContentRepository.shared.getFeatured()
-            digitalLegacy = await legacy
-            if featured.isEmpty { featured = await posts.shuffled() }   // random order, like the website
-        }
+        .task { await load() }
+        .retryWhenOnline { Task { await load() } }
+    }
+
+    private func load() async {
+        async let legacy = ContentRepository.shared.getDigitalLegacy()
+        async let posts = ContentRepository.shared.getFeatured()
+        digitalLegacy = await legacy ?? digitalLegacy
+        let fresh = await posts
+        if featured.isEmpty { featured = fresh.shuffled() }   // random order, like the website
     }
 
     // MARK: - Header

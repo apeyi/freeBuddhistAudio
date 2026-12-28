@@ -40,10 +40,16 @@ data class PlayerUiState(
     val downloadStatus: DownloadStatus? = null,
     val playbackSpeed: Float = 1.0f,
     val currentTrackIndex: Int = 0,
-    val showDeleteDownloadPrompt: Boolean = false,
+    /** The downloaded talk that just finished: ask whether to delete it. Not always the talk
+     *  now in the player, which may have moved on by the time the question is answered. */
+    val deletePromptCatNum: String? = null,
+    /** Something to tell the listener once, when no player is on screen to show it. */
+    val message: String? = null,
     val playbackError: String? = null,
     val isReconnecting: Boolean = false,
     val isBuffering: Boolean = false,
+    /** A talk was asked for and is being fetched: the player waits for it instead of closing. */
+    val isStarting: Boolean = false,
     /** Remastered version selected (only meaningful when the talk has one). */
     val useRemaster: Boolean = false,
     /** Playing from a download, so the version can't be switched. */
@@ -189,7 +195,8 @@ class PlayerViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(isReconnecting = true)
                 viewModelScope.launch {
                     delay(wait)
-                    mediaController?.run { prepare(); play() }
+                    // prepare() keeps the play/pause state: a paused talk must not start by itself.
+                    mediaController?.prepare()
                 }
             } else {
                 _uiState.value = _uiState.value.copy(
@@ -210,11 +217,15 @@ class PlayerViewModel @Inject constructor(
                 isBuffering = playbackState == Player.STATE_BUFFERING &&
                     mediaController?.playWhenReady == true,
             )
+            // Loaded again while paused: the "Reconnecting" line goes too.
+            if (playbackState == Player.STATE_READY && _uiState.value.isReconnecting) {
+                _uiState.value = _uiState.value.copy(playbackError = null, isReconnecting = false)
+            }
             if (playbackState == Player.STATE_ENDED) {
                 // Whole queue finished. (The resume point is cleared by the service.)
                 val state = _uiState.value
                 if (state.currentTalk != null && state.downloadStatus == DownloadStatus.COMPLETE) {
-                    _uiState.value = _uiState.value.copy(showDeleteDownloadPrompt = true)
+                    _uiState.value = _uiState.value.copy(deletePromptCatNum = state.currentTalk.catNum)
                 }
             }
         }
@@ -228,6 +239,7 @@ class PlayerViewModel @Inject constructor(
     /** Restore the last played talk so the mini player shows on app restart. */
     private fun restoreLastPlayback() {
         val lastCatNum = prefs.getString("last_cat_num", null) ?: return
+        if (!prefs.contains("last_position_$lastCatNum")) return // finished: nothing to continue
         val lastPos = prefs.getLong("last_position_$lastCatNum", 0)
         val lastTrackIndex = prefs.getInt("last_track_index_$lastCatNum", 0)
         val lastDuration = prefs.getLong("last_duration_$lastCatNum", 0)
@@ -283,7 +295,7 @@ class PlayerViewModel @Inject constructor(
                 currentTalk = prepared.talk,
                 isVisible = true,
                 currentTrackIndex = startIndex,
-                downloadStatus = prepared.download?.status,
+                downloadStatus = prepared.download?.audioStatus,
                 useRemaster = prepared.useRemaster,
                 versionLocked = prepared.versionLocked,
             )
@@ -298,7 +310,7 @@ class PlayerViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(
             currentTalk = talk,
             isVisible = true,
-            downloadStatus = download?.status,
+            downloadStatus = download?.audioStatus,
             useRemaster = talk.hasRemaster && settings.useRemaster(catNum),
             versionLocked = resolver.hasOfflineAudio(catNum, download),
             playbackError = null,
@@ -405,12 +417,18 @@ class PlayerViewModel @Inject constructor(
         pendingRestore = null
         autoRetryCount = 0
         _uiState.value = _uiState.value.copy(
-            playbackError = null, isReconnecting = false,
+            playbackError = null, isReconnecting = false, isStarting = true,
             playingFrom = section.first, playingFromRoute = section.second,
         )
         viewModelScope.launch {
             val controller = controllerReady.await()
-            val prepared = resolver.prepare(catNum) ?: return@launch
+            val prepared = resolver.prepare(catNum)
+            if (prepared == null) {
+                _uiState.value = _uiState.value.copy(
+                    isStarting = false, message = "Couldn't load this talk. Please check your connection.",
+                )
+                return@launch
+            }
             val (startIndex, startPos) =
                 if (fromStart) (trackIndex ?: 0).coerceIn(0, prepared.items.size - 1) to 0L
                 else resolver.resumePoint(prepared.talk, prepared.items.size, trackIndex)
@@ -422,7 +440,8 @@ class PlayerViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(
                 currentTalk = prepared.talk,
                 isVisible = true,
-                downloadStatus = prepared.download?.status,
+                isStarting = false,
+                downloadStatus = prepared.download?.audioStatus,
                 currentTrackIndex = startIndex,
                 currentPosition = 0,
                 duration = 0,
@@ -455,16 +474,29 @@ class PlayerViewModel @Inject constructor(
         downloadObservationJob?.cancel()
         downloadObservationJob = viewModelScope.launch {
             downloadRepository.observeDownload(catNum).collect { download ->
-                _uiState.value = _uiState.value.copy(downloadStatus = download?.status)
+                _uiState.value = _uiState.value.copy(downloadStatus = download?.audioStatus)
             }
         }
     }
 
     fun togglePlayPause() {
         mediaController?.let { controller ->
-            if (controller.isPlaying) controller.pause()
-            else controller.play()
+            when {
+                // What the button shows, so it also pauses while the audio is still loading.
+                controller.isPlayingForUi() -> controller.pause()
+                // Finished: the whole talk again, from a fresh queue (its download may just have been deleted).
+                controller.playbackState == Player.STATE_ENDED ->
+                    _uiState.value.currentTalk?.let { playTalk(it.catNum, fromStart = true) }
+                else -> {
+                    if (controller.playbackState == Player.STATE_IDLE) controller.prepare()
+                    controller.play()
+                }
+            }
         }
+    }
+
+    fun messageShown() {
+        _uiState.value = _uiState.value.copy(message = null)
     }
 
     /**
@@ -483,9 +515,15 @@ class PlayerViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(currentTalk = null, isVisible = false, isPlaying = false)
     }
 
+    /** Listening history was cleared: a talk waiting in the bar goes too; one that is playing carries on. */
+    fun onHistoryCleared() {
+        if (_uiState.value.isPlaying) return
+        dismissNowPlaying()
+    }
+
     /** Explicit pause (e.g. when the Digital Legacy sample starts playing). */
     fun pause() {
-        mediaController?.takeIf { it.isPlaying }?.pause()
+        mediaController?.pause()
     }
 
     /** Manual retry after a playback error (re-prepares the current media item). */
@@ -529,16 +567,14 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun dismissDeletePrompt() {
-        _uiState.value = _uiState.value.copy(showDeleteDownloadPrompt = false)
+        _uiState.value = _uiState.value.copy(deletePromptCatNum = null)
     }
 
     fun confirmDeleteAfterPlayback() {
-        val catNum = _uiState.value.currentTalk?.catNum ?: return
-        _uiState.value = _uiState.value.copy(showDeleteDownloadPrompt = false)
-        viewModelScope.launch {
-            downloadRepository.deleteDownload(catNum)
-            _uiState.value = _uiState.value.copy(downloadStatus = null)
-        }
+        val catNum = _uiState.value.deletePromptCatNum ?: return
+        _uiState.value = _uiState.value.copy(deletePromptCatNum = null)
+        // The player's download symbol follows by itself (observeDownloadStatus).
+        viewModelScope.launch { downloadRepository.deleteDownload(catNum) }
     }
 
     fun setPlaybackSpeed(speed: Float) {

@@ -1,5 +1,6 @@
 package com.dharmachakra.fba_android.ui.menu
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -156,7 +157,7 @@ fun MenuListScreen(
                                         node.label.replaceFirstChar { it.uppercase() },
                                         style = MaterialTheme.typography.bodyLarge,
                                     )
-                                    Text(
+                                    if (node.label.startsWith("all ", ignoreCase = true)) Text(
                                         "Complete list, A to Z",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -182,7 +183,9 @@ fun MenuListScreen(
                                 slug = node.collectionSlug ?: node.label,
                                 imageUrl = state.images[BrowsePaths.normalize(node.link)] ?: "",
                                 onClick = { onNodeClick(node) },
+                                // Only a picture here: the row itself is the button.
                                 modifier = Modifier
+                                    .clearAndSetSemantics { }
                                     .size(48.dp)
                                     .clip(RoundedCornerShape(8.dp)),
                             )

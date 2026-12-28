@@ -1,5 +1,6 @@
 package com.dharmachakra.fba_android.ui.player
 
+import com.dharmachakra.fba_android.ui.components.FbaSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,9 +57,9 @@ fun UpNextSheet(
     onSupport: () -> Unit,
 ) {
     PageColorScope(if (state.remastered) PageTheme.REMASTERED else PageTheme.HOURLY) {
-        ModalBottomSheet(onDismissRequest = onNotNow, containerColor = Color.White) {
+        FbaSheet(onNotNow) {
             Column(
-                Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp),
+                Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Column {

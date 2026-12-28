@@ -32,7 +32,7 @@ struct PodcastScreen: View {
             } else {
                 VStack(spacing: 8) {
                     Text(error ?? "This podcast could not be loaded.").foregroundStyle(.secondary)
-                    Button("Retry") { Task { await load() } }
+                    RetryButton { Task { await load() } }
                 }
                 .padding(.horizontal, FbaDimens.margin)
             }
@@ -66,7 +66,7 @@ struct PodcastScreen: View {
                 if let error, episodes.isEmpty {
                     VStack(spacing: 8) {
                         Text(error).foregroundStyle(.secondary)
-                        Button("Retry") { Task { await load() } }
+                        RetryButton { Task { await load() } }
                     }
                     .frame(maxWidth: .infinity).padding(.top, 24)
                 }
@@ -382,7 +382,7 @@ extension AudioPlayer {
             return
         }
         Task {
-            if let talk = await TalkRepository.shared.getTalkDetailForPlayback(id) { self.playTalk(talk) }
+            await self.playTalk(catNum: id)
         }
     }
 

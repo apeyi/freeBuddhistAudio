@@ -58,7 +58,7 @@ struct ListScreen: View {
             } else if let error {
                 VStack(spacing: 8) {
                     Text(error).foregroundStyle(.secondary)
-                    Button("Retry") { Task { await load() } }
+                    RetryButton { Task { await load() } }
                 }
             } else {
                 ScrollView {
@@ -151,7 +151,7 @@ struct ListScreen: View {
     private func play(_ item: SearchResult) {
         if player.currentTalk?.catNum == item.catNum { player.togglePlayPause(); return }
         Task {
-            if let talk = await TalkRepository.shared.getTalkDetailForPlayback(item.catNum) { player.playTalk(talk) }
+            await player.playTalk(catNum: item.catNum)
         }
     }
 

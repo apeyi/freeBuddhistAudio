@@ -1,5 +1,6 @@
 package com.dharmachakra.fba_android.ui.myfba
 
+import com.dharmachakra.fba_android.ui.components.FbaSheet
 import com.dharmachakra.fba_android.ui.components.thisDevice
 import com.dharmachakra.fba_android.domain.PodcastRules
 import androidx.compose.foundation.background
@@ -248,9 +249,9 @@ private fun AccountSheet(
     onSignOut: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
+    FbaSheet(onDismiss) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {

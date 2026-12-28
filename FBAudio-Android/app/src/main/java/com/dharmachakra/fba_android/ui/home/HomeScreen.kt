@@ -1,5 +1,9 @@
 package com.dharmachakra.fba_android.ui.home
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.layout.FlowRow
+import com.dharmachakra.fba_android.ui.components.RetryWhenOnline
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -102,6 +106,8 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) { viewModel.loadMissing(); onPauseOrDispose { } }
+    RetryWhenOnline { viewModel.loadMissing() }
     val auth by viewModel.authState.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
@@ -234,7 +240,8 @@ private fun FeaturedCarousel(posts: List<Featured>, onOpen: (Featured) -> Unit) 
                     Spacer(Modifier.height(4.dp))
                     Text(post.title, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, color = onBand,
                         maxLines = if (post.description.isBlank()) 4 else 2, overflow = TextOverflow.Ellipsis)
-                    if (post.description.isNotBlank()) {
+                    // The card has a fixed height: with large text there is only room for the title.
+                    if (post.description.isNotBlank() && androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.4f) {
                         Spacer(Modifier.height(6.dp))
                         Text(post.description, fontSize = 15.sp, lineHeight = 20.sp, color = onBand,
                             maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -248,10 +255,14 @@ private fun FeaturedCarousel(posts: List<Featured>, onOpen: (Featured) -> Unit) 
                 val selected = i == pager.currentPage
                 Box(
                     Modifier
+                        .semantics {
+                            contentDescription = "Featured ${i + 1} of ${posts.size}"
+                            this.selected = selected
+                        }
                         .size(if (selected) 9.dp else 7.dp)
                         .clip(CircleShape)
                         .background(if (selected) FbaColors.grey700 else FbaColors.grey500.copy(alpha = 0.5f))
-                        .clickable(role = Role.Button, onClickLabel = "Featured ${i + 1} of ${posts.size}") {
+                        .clickable(role = Role.Button) {
                             scope.launch { pager.animateScrollToPage(i) }
                         },
                 )
@@ -264,6 +275,7 @@ private fun FeaturedCarousel(posts: List<Featured>, onOpen: (Featured) -> Unit) 
  * One card with a thin gold border: Sangharakshita's photo, title and counts, Year and Series
  * rows, and the gold Digital Legacy panel at its base.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun SangharakshitaCard(
     talkCount: Int,
@@ -302,7 +314,8 @@ private fun SangharakshitaCard(
         ) {
             Text("The Digital Legacy", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Text(legacyText, fontSize = 15.sp, lineHeight = 21.sp, color = Color.White, maxLines = 4, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // On a narrow phone, or with large text, "Learn more" goes under the button.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     "Support the Digital Legacy",
                     fontSize = 15.sp, fontWeight = FontWeight.Bold, color = gold.deep,
@@ -312,9 +325,8 @@ private fun SangharakshitaCard(
                         .clickable(role = Role.Button, onClick = onSupport)
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                 )
-                Spacer(Modifier.width(12.dp))
                 Text("Learn more", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color.White,
-                    modifier = Modifier.clickable(role = Role.Button, onClick = onLearnMore).padding(8.dp))
+                    modifier = Modifier.align(Alignment.CenterVertically).clickable(role = Role.Button, onClick = onLearnMore).padding(8.dp))
             }
         }
     }

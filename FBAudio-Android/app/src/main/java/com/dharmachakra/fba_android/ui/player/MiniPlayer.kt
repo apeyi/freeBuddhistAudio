@@ -1,5 +1,6 @@
 package com.dharmachakra.fba_android.ui.player
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -106,7 +107,7 @@ private fun NowPlayingBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .heightIn(min = 56.dp)
             .clip(shape)
             .background(FbaColors.grey50)
             .border(1.dp, Color.Black.copy(alpha = 0.06f), shape)

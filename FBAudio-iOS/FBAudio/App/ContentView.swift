@@ -191,6 +191,11 @@ struct ContentView: View {
                 }
             }
         }
+        .alert("Couldn't load this talk", isPresented: $player.showLoadFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Please check your connection.")
+        }
         .alert("Delete download?", isPresented: $player.showDeleteDownloadPrompt) {
             Button("Delete", role: .destructive) { player.confirmDeleteAfterPlayback() }
             Button("Keep", role: .cancel) { player.dismissDeletePrompt() }
@@ -373,9 +378,7 @@ struct ContentView: View {
                 catNum: catNum,
                 onPlay: { catNum in
                     Task {
-                        if let talk = await TalkRepository.shared.getTalkDetailForPlayback(catNum) {
-                            player.playTalk(talk)
-                        }
+                        await player.playTalk(catNum: catNum)
                     }
                 },
                 onSpeakerClick: { navigateToBrowse(.speaker($0)) },

@@ -51,8 +51,8 @@ fun ReportProblemSheet(
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
+    FbaSheet(onDismiss) {
+        Column {
             Text("Report a problem", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp))
             Text(listOf(title, speaker).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 14.sp, color = FbaColors.meta,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))

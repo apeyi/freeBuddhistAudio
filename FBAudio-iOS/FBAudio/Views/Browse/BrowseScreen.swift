@@ -43,7 +43,7 @@ struct BrowseScreen: View {
                 // like the category has no talks.
                 VStack(spacing: 8) {
                     Text(error).foregroundStyle(.secondary)
-                    Button("Retry") {
+                    RetryButton {
                         self.error = nil
                         Task { await loadInitial() }
                     }

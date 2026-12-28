@@ -1,5 +1,6 @@
 package com.dharmachakra.fba_android.ui.list
 
+import com.dharmachakra.fba_android.ui.components.FbaSheet
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
@@ -108,7 +109,7 @@ fun ListScreen(
     val listState = rememberLazyListState()
     // Series: the title moves into the bar once the page title has scrolled away.
     val titleInBar by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
-    var showMore by remember { mutableStateOf(false) }
+    var showMore by rememberSaveable { mutableStateOf(false) }
     // Series: Talks | More series. Top-level collections: the talks open from the "All ... talks" link.
     var seriesTab by rememberSaveable { mutableIntStateOf(0) }
     var showAllTalks by rememberSaveable { mutableStateOf(false) }
@@ -233,8 +234,8 @@ fun ListScreen(
         if (showMore) {
             val context = LocalContext.current
             val clipboard = LocalClipboardManager.current
-            ModalBottomSheet(onDismissRequest = { showMore = false }) {
-                Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
+            FbaSheet({ showMore = false }) {
+                Column {
                     ListItem(headlineContent = { Text("Copy link") }, modifier = Modifier.clickable {
                         clipboard.setText(AnnotatedString(seriesUrl(state.catNum))); showMore = false
                     })

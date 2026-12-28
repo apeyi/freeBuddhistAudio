@@ -1,5 +1,10 @@
 package com.dharmachakra.fba_android.ui.detail
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import com.dharmachakra.fba_android.ui.components.CapTextSize
+import com.dharmachakra.fba_android.ui.components.FbaSheet
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -137,9 +142,11 @@ fun DetailScreen(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
 
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    var showMore by remember { mutableStateOf(false) }
-    var showReport by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) { viewModel.refreshVersion(); onPauseOrDispose { } }
+
+    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
+    var showMore by rememberSaveable { mutableStateOf(false) }
+    var showReport by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
@@ -385,7 +392,7 @@ private fun TalkPageContent(
         if (talk.hasRemaster) {
             VersionSwitch(
                 enhanced = state.useRemaster,
-                enabled = state.download?.status != DownloadStatus.COMPLETE,
+                enabled = state.download?.audioStatus != DownloadStatus.COMPLETE,
                 onChange = onVersionChange,
             )
         }
@@ -495,6 +502,7 @@ private fun VersionSwitch(enhanced: Boolean, enabled: Boolean, onChange: (Boolea
         Switch(
             checked = enhanced,
             onCheckedChange = onChange,
+            modifier = Modifier.semantics { contentDescription = "Enhanced version" },
             enabled = enabled,
             thumbContent = if (enhanced) {
                 { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
@@ -528,7 +536,7 @@ private fun ToolRow(
     onMore: () -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    Row(
+    CapTextSize { Row(
         Modifier.fillMaxWidth().padding(top = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -567,7 +575,7 @@ private fun ToolRow(
         ToolCircle("Donate", onClick = onDonateClick, icon = Icons.Default.Favorite, iconTint = accent)
         ToolCircle("Share", onClick = onShare, icon = Icons.Default.Share)
         ToolCircle("More", onClick = onMore, icon = Icons.Default.MoreVert, contentDescription = "More options")
-    }
+    } }
 }
 
 @Composable
@@ -705,8 +713,8 @@ private fun MoreSheet(
     onSpeaker: () -> Unit,
     onReport: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
+    FbaSheet(onDismiss) {
+        Column {
             Text(talk.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             fun row(label: String, action: () -> Unit): @Composable () -> Unit = {

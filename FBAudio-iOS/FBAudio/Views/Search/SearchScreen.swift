@@ -189,7 +189,7 @@ struct SearchScreen: View {
             } else if let error, results.isEmpty {
                 VStack(spacing: 8) {
                     Text(error).foregroundStyle(.secondary)
-                    Button("Retry") { search() }
+                    RetryButton { search() }
                 }.frame(maxWidth: .infinity).padding(.top, 40)
             } else if hasSearched && !isLoading && results.isEmpty {
                 Text(query.isEmpty ? "No talks in this language yet" : "No results for \"\(query)\"")
@@ -252,7 +252,7 @@ struct SearchScreen: View {
         } else if let message = transcripts.error {
             VStack(spacing: 8) {
                 Text(message).foregroundStyle(.secondary)
-                Button("Retry") { search() }
+                RetryButton { search() }
             }.frame(maxWidth: .infinity).padding(.top, 40)
         } else if query.trimmingCharacters(in: .whitespaces).count < 3 {
             Text("Type a word or phrase to search inside transcripts.")
@@ -304,7 +304,7 @@ struct SearchScreen: View {
 
     private func play(_ r: SearchResult) {
         if player.currentTalk?.catNum == r.catNum { player.togglePlayPause(); return }
-        Task { if let talk = await TalkRepository.shared.getTalkDetailForPlayback(r.catNum) { player.playTalk(talk) } }
+        Task { await player.playTalk(catNum: r.catNum) }
     }
 
     /// Choose a talk language; with no search term it lists that language's talks.

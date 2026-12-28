@@ -1,5 +1,8 @@
 package com.dharmachakra.fba_android.ui.explore
 
+import com.dharmachakra.fba_android.ui.components.FbaPrimaryButton
+import com.dharmachakra.fba_android.ui.components.RetryWhenOnline
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.dharmachakra.fba_android.domain.PodcastRules
 import com.dharmachakra.fba_android.ui.list.ListRules
 import androidx.compose.foundation.Image
@@ -84,6 +87,8 @@ fun ExploreScreen(
     viewModel: ExploreViewModel = hiltViewModel(),
 ) {
     val s by viewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) { viewModel.retryFailed(); onPauseOrDispose { } }
+    RetryWhenOnline { viewModel.retryFailed() }
     // Start here is one row, Themes two rows below it: the icon rules carry on from one to the other.
     val assets = LocalContext.current.assets
     val startHere = if (s.isNewListener) s.startHere else emptyList()
@@ -107,6 +112,12 @@ fun ExploreScreen(
             item {
                 Text("Explore the archive", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = FbaColors.black,
                     modifier = Modifier.padding(start = PageMargin, end = PageMargin, top = 16.dp))
+            }
+            if (s.nothingLoaded) item {
+                Column(Modifier.fillMaxWidth().padding(horizontal = PageMargin), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Couldn't load the archive. Please check your connection.", fontSize = 16.sp, color = FbaColors.meta)
+                    FbaPrimaryButton("Retry", { viewModel.retryFailed() })
+                }
             }
             if (s.isNewListener) {
                 if (s.startHere.isNotEmpty()) item {

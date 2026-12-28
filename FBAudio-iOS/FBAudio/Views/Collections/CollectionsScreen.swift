@@ -68,7 +68,7 @@ struct CollectionsScreen: View {
             } else if let error {
                 VStack(spacing: 8) {
                     Text(error).foregroundStyle(.secondary)
-                    Button("Retry") { Task { await load() } }
+                    RetryButton { Task { await load() } }
                 }
                 .padding()
             }

@@ -36,6 +36,12 @@ class AudioPlayer: ObservableObject {
     @Published var showDeleteDownloadPrompt = false
     /// The finished talk the prompt is about: by the time it is answered the next talk may be playing.
     private var deletePromptCatNum: String?
+    /// A play button was tapped but the talk couldn't be fetched.
+    @Published var showLoadFailed = false
+    /// The listener paused: a reconnect must then load the talk without starting it.
+    private var pausedByListener = false
+    /// The last track has played to its end: play starts the talk again.
+    private var reachedEnd = false
     /// The Up next offer and countdown after a talk finishes (SPEC "Up next (talk finished)").
     let upNext = UpNextController()
     @Published var playbackError: String?
@@ -145,7 +151,18 @@ class AudioPlayer: ObservableObject {
 
     // MARK: - Playback
 
+    /// Fetch a talk and play it, saying so when it can't be loaded.
+    func playTalk(catNum: String) async {
+        guard let talk = await TalkRepository.shared.getTalkDetailForPlayback(catNum) else {
+            showLoadFailed = true
+            return
+        }
+        playTalk(talk)
+    }
+
     func playTalk(_ talk: Talk, fromTrackIndex: Int? = nil) {
+        pausedByListener = false
+        reachedEnd = false
         // Resume point: the position saved on the FBA account (website or another
         // device) always wins when logged in — the app keeps it current by posting
         // its own checkpoints; otherwise the local position.
@@ -210,6 +227,8 @@ class AudioPlayer: ObservableObject {
     func playTrackByIndex(_ index: Int) {
         guard let talk = currentTalk, index < talk.tracks.count else { return }
         upNext.dismiss()
+        pausedByListener = false
+        reachedEnd = false
         currentTrackIndex = index
         autoRetryCount = 0
 
@@ -408,12 +427,10 @@ class AudioPlayer: ObservableObject {
             isPlaying = false
             Task { await UsageTracker.shared.finished(catNum: talk.catNum) }
             savePlaybackState() // records "completed" in recently listened
-            // Clear the resume point so replaying starts from the beginning
-            // instead of "resuming" the final 10 seconds.
-            persistence.savePlaybackState(
-                catNum: talk.catNum, position: 0,
-                trackIndex: 0, duration: Int64(duration * 1000)
-            )
+            // Clear the resume point so replaying starts from the beginning instead of
+            // "resuming" the final 10 seconds, and the bar doesn't offer it after a restart.
+            reachedEnd = true
+            persistence.clearResumePoint(talk.catNum)
             updateNowPlayingInfo() // stop the lock screen advancing past the end
             // Played to the end: the account marks it finished on every device.
             Task { await HistoryRepository.shared.markFinished(talk.catNum) }
@@ -467,10 +484,12 @@ class AudioPlayer: ObservableObject {
     /// Manual retry after an error — resets the auto-retry budget then reloads.
     func retry() {
         autoRetryCount = 0
+        pausedByListener = false
         rebuildAndPlay()
     }
 
-    /// Rebuild the player for the current track at the current position and play.
+    /// Rebuild the player for the current track at the current position and play, unless the
+    /// listener had paused.
     private func rebuildAndPlay() {
         guard let talk = currentTalk, let url = audioUrl(for: talk, trackIndex: currentTrackIndex) else { return }
         playbackError = nil
@@ -479,8 +498,12 @@ class AudioPlayer: ObservableObject {
         if resumeAt > 1 {
             player?.seek(to: CMTime(seconds: resumeAt, preferredTimescale: 600))
         }
-        player?.play()
-        player?.rate = playbackSpeed
+        if pausedByListener {
+            isReconnecting = false
+        } else {
+            player?.play()
+            player?.rate = playbackSpeed
+        }
         updateNowPlayingInfo()
     }
 
@@ -507,7 +530,10 @@ class AudioPlayer: ObservableObject {
             if let talk = currentTalk { playTalk(talk) }
             return
         }
+        // From a fresh start: the download it played from may just have been deleted.
+        if reachedEnd, let talk = currentTalk { playTalk(talk, fromTrackIndex: 0); return }
         upNext.dismiss()
+        pausedByListener = false
         activateSession()
         player.play()
         player.rate = playbackSpeed
@@ -545,6 +571,7 @@ class AudioPlayer: ObservableObject {
     /// Explicit pause — see play().
     func pause() {
         guard let player else { return }
+        pausedByListener = true
         player.pause()
         isPlaying = false
         savePlaybackState()
@@ -560,6 +587,7 @@ class AudioPlayer: ObservableObject {
     }
 
     func seekTo(_ seconds: TimeInterval) {
+        reachedEnd = false
         player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
         currentPosition = seconds
         updateNowPlayingInfo()
@@ -623,7 +651,7 @@ class AudioPlayer: ObservableObject {
     // MARK: - State Persistence
 
     private func savePlaybackState() {
-        guard let talk = currentTalk else { return }
+        guard let talk = currentTalk, !reachedEnd else { return } // finished: no place to keep
         let posMs = Int64(currentPosition * 1000)
         let durMs = Int64(duration * 1000)
         guard posMs > 0 || durMs > 0 else { return }
@@ -659,7 +687,7 @@ class AudioPlayer: ObservableObject {
     }
 
     private func restoreLastPlayback() {
-        guard let catNum = persistence.getLastCatNum() else { return }
+        guard let catNum = persistence.getLastCatNum(), persistence.hasResumePoint(catNum) else { return }
         let lastPos = persistence.getLastPosition(catNum)
         let lastTrackIndex = persistence.getLastTrackIndex(catNum)
         let lastDuration = persistence.getLastDuration(catNum)

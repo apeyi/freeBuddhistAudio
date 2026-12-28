@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -82,6 +83,12 @@ fun NavGraph(
         }
     }
 
+    // Back leaves a page once: a quick second tap, while the page is still sliding away, would
+    // otherwise close the page underneath as well, down to an empty screen.
+    val back: (NavBackStackEntry) -> Unit = { page ->
+        if (navController.currentBackStackEntry == page) navController.popBackStack()
+    }
+
     NavHost(navController = navController, startDestination = Routes.HOME) {
         composable(Routes.HOME) {
             HomeScreen(
@@ -108,11 +115,11 @@ fun NavGraph(
                 onSeriesClick = { navController.navigate(Routes.list(ContentSource.seriesByCatNum(it))) },
             )
         }
-        composable(Routes.SEARCH) {
+        composable(Routes.SEARCH) { entry ->
             SearchScreen(
                 onTalkClick = { navController.navigate(Routes.detail(it)) },
                 onItemClick = onItemClick,
-                onBack = { navController.popBackStack() },
+                onBack = { back(entry) },
                 onOpenUrl = openUrl,
                 onTranscriptClick = { id, query -> navController.navigate(Routes.text(id, query)) },
                 onSignIn = { navController.navigate(Routes.LOGIN) },
@@ -140,7 +147,7 @@ fun NavGraph(
                 },
                 onTalkClick = { navController.navigate(Routes.detail(it)) },
                 onDigitalLegacyClick = { navController.navigate(Routes.DIGITAL_LEGACY) },
-                onBack = { navController.popBackStack() },
+                onBack = { back(backStackEntry) },
                 onSpeakerClick = { speakerName ->
                     navController.navigate(Routes.browseForSpeaker(speakerName))
                 },
@@ -154,14 +161,14 @@ fun NavGraph(
                 playerViewModel = playerViewModel,
             )
         }
-        composable(Routes.DOWNLOADS) {
+        composable(Routes.DOWNLOADS) { entry ->
             DownloadsScreen(
                 onTalkClick = { navController.navigate(Routes.detail(it)) },
-                onBack = { navController.popBackStack() },
+                onBack = { back(entry) },
             )
         }
-        composable(Routes.JOIN) {
-            JoinScreen(onDonateClick = onDonate, onBack = { navController.popBackStack() })
+        composable(Routes.JOIN) { entry ->
+            JoinScreen(onDonateClick = onDonate, onBack = { back(entry) })
         }
         composable(Routes.MY_FBA) {
             MyFbaScreen(
@@ -186,37 +193,38 @@ fun NavGraph(
                 playerViewModel = playerViewModel,
             )
         }
-        composable(Routes.CONTINUE_LISTENING) {
+        composable(Routes.CONTINUE_LISTENING) { entry ->
             HistoryScreen(
                 continueOnly = true,
                 onTalkClick = { navController.navigate(Routes.detail(it)) },
-                onBack = { navController.popBackStack() },
+                onBack = { back(entry) },
                 onFullHistory = { navController.navigate(Routes.HISTORY) },
                 playerViewModel = playerViewModel,
             )
         }
-        composable(Routes.HISTORY) {
+        composable(Routes.HISTORY) { entry ->
             HistoryScreen(
                 continueOnly = false,
                 onTalkClick = { navController.navigate(Routes.detail(it)) },
-                onBack = { navController.popBackStack() },
+                onBack = { back(entry) },
                 playerViewModel = playerViewModel,
             )
         }
-        composable(Routes.HELP) {
-            HelpScreen(onBack = { navController.popBackStack() }, onOpenUrl = openUrl, playerViewModel = playerViewModel)
+        composable(Routes.HELP) { entry ->
+            HelpScreen(onBack = { back(entry) }, onOpenUrl = openUrl, playerViewModel = playerViewModel)
         }
-        composable(Routes.SETTINGS) {
+        composable(Routes.SETTINGS) { entry ->
             SettingsScreen(
-                onBack = { navController.popBackStack() },
+                onBack = { back(entry) },
                 onDownloadsClick = { navController.navigate(if (canDownload) Routes.DOWNLOADS else Routes.JOIN) },
                 onContactSupport = { navController.navigate(Routes.HELP) },
                 onPrivacyPolicy = { openUrl(PRIVACY_URL) },
+                onHistoryCleared = { playerViewModel.onHistoryCleared() },
             )
         }
         if (FeatureFlags.AUTH) {
-            composable(Routes.LOGIN) {
-                LoginScreen(onDone = { navController.popBackStack() })
+            composable(Routes.LOGIN) { entry ->
+                LoginScreen(onDone = { back(entry) })
             }
         }
         composable(Routes.EXPLORE) {
@@ -236,26 +244,26 @@ fun NavGraph(
         composable(
             route = Routes.PODCAST,
             arguments = listOf(navArgument("slug") { type = NavType.StringType }),
-        ) {
+        ) { entry ->
             com.dharmachakra.fba_android.ui.podcast.PodcastScreen(
-                onBack = { navController.popBackStack() },
+                onBack = { back(entry) },
                 onOpenUrl = openUrl,
                 playerViewModel = playerViewModel,
             )
         }
-        composable(Routes.COLLECTIONS) {
+        composable(Routes.COLLECTIONS) { entry ->
             CollectionsScreen(
                 onCollectionClick = { node -> onMenuNodeClick(listOf("collections"), node) },
                 onSourceClick = { source, title -> navController.navigate(Routes.list(source, title)) },
                 onMenuClick = { path, title -> navController.navigate(Routes.menu(path, title)) },
-                onBack = { navController.popBackStack() },
+                onBack = { back(entry) },
             )
         }
-        composable(Routes.DIGITAL_LEGACY) {
+        composable(Routes.DIGITAL_LEGACY) { entry ->
             DigitalLegacyScreen(
                 onSeriesClick = { path -> navController.navigate(Routes.list(ContentSource.Series(path))) },
                 onDonateClick = onDonate,
-                onBack = { navController.popBackStack() },
+                onBack = { back(entry) },
                 playerViewModel = playerViewModel,
             )
         }
@@ -265,11 +273,11 @@ fun NavGraph(
                 navArgument("source") { type = NavType.StringType },
                 navArgument("title") { type = NavType.StringType; defaultValue = "" },
             )
-        ) {
+        ) { entry ->
             ListScreen(
                 onItemClick = onItemClick,
                 onDonateClick = onDonate,
-                onBack = { navController.popBackStack() },
+                onBack = { back(entry) },
                 playerViewModel = playerViewModel,
                 onSpeakerClick = { navController.navigate(Routes.browseForSpeaker(it)) },
                 onYearClick = { year ->
@@ -287,12 +295,12 @@ fun NavGraph(
             val path = (backStackEntry.arguments?.getString("path") ?: "").split('|').filter { it.isNotBlank() }
             MenuListScreen(
                 onNodeClick = { node -> onMenuNodeClick(path, node) },
-                onBack = { navController.popBackStack() },
+                onBack = { back(backStackEntry) },
             )
         }
-        composable(Routes.PLAYER) {
+        composable(Routes.PLAYER) { entry ->
             PlayerScreen(
-                onBack = { navController.popBackStack() },
+                onBack = { back(entry) },
                 onTranscriptClick = { url, cat -> navController.navigate(Routes.transcript(url, cat)) },
                 onDonateClick = onDonate,
                 onPlayingFromClick = { route ->
@@ -312,10 +320,10 @@ fun NavGraph(
         composable(
             route = Routes.BROWSE_SERIES,
             arguments = listOf(navArgument("seriesName") { type = NavType.StringType })
-        ) {
+        ) { entry ->
             BrowseScreen(
                 onTalkClick = { navController.navigate(Routes.detail(it)) },
-                onBack = { navController.popBackStack() },
+                onBack = { back(entry) },
                 alwaysPopOnBack = true,
             )
         }
@@ -327,27 +335,27 @@ fun NavGraph(
                 navArgument("textId") { type = NavType.StringType; defaultValue = "" },
                 navArgument("q") { type = NavType.StringType; defaultValue = "" },
             )
-        ) {
+        ) { entry ->
             TranscriptScreen(
-                onBack = { navController.popBackStack() },
+                onBack = { back(entry) },
                 onSpeakerClick = { navController.navigate(Routes.browseForSpeaker(it)) },
                 onOpenUrl = openUrl,
                 playerViewModel = playerViewModel,
             )
         }
         // Sangharakshita by year — reuses BrowseScreen with pre-selected category
-        composable(Routes.SANGHARAKSHITA_BY_YEAR) {
+        composable(Routes.SANGHARAKSHITA_BY_YEAR) { entry ->
             BrowseScreen(
                 onTalkClick = { navController.navigate(Routes.detail(it)) },
-                onBack = { navController.popBackStack() },
+                onBack = { back(entry) },
                 initialSangharakshitaByYear = true,
             )
         }
         // Sangharakshita series list (legacy hardcoded list; Home now uses the website list with images)
-        composable(Routes.SANGHARAKSHITA_SERIES) {
+        composable(Routes.SANGHARAKSHITA_SERIES) { entry ->
             BrowseScreen(
                 onTalkClick = { navController.navigate(Routes.detail(it)) },
-                onBack = { navController.popBackStack() },
+                onBack = { back(entry) },
                 initialSangharakshitaSeries = true,
             )
         }

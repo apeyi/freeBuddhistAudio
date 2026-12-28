@@ -289,7 +289,7 @@ struct HistoryRow: View {
 
     private func play() {
         if player.currentTalk?.catNum == entry.catNum { player.togglePlayPause(); return }
-        Task { if let talk = await TalkRepository.shared.getTalkDetailForPlayback(entry.catNum) { player.playTalk(talk) } }
+        Task { await player.playTalk(catNum: entry.catNum) }
     }
 }
 

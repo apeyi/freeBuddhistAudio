@@ -216,7 +216,7 @@ struct PlayerScreen: View {
             if talk.hasRemaster {
                 HStack(spacing: 6) {
                     BundleImage(name: "dharmachakra_gold").frame(width: 18, height: 18)
-                    Text("digitally remastered").font(.subheadline.weight(.medium)).underline().foregroundStyle(white88)
+                    Text("digitally remastered").font(.subheadline.weight(.medium)).foregroundStyle(white88)
                 }
                 .padding(.top, 2)
             }

@@ -125,7 +125,11 @@ class PlaybackPersistence @Inject constructor(
         val dur = player.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0) ?: 0L
         if (pos <= 0 && dur <= 0) return // don't overwrite good data with zeros
 
-        prefs.edit()
+        // Played to the end (the player also reports "stopped" then): there is no place to keep,
+        // only the entry in Recently listened below, which shows it as listened.
+        val ended = player.playbackState == Player.STATE_ENDED
+        if (ended) clearResumePoint(chapter.catNum)
+        else prefs.edit()
             .putString("last_cat_num", chapter.catNum)
             .putLong("last_position_${chapter.catNum}", pos)
             .putInt("last_track_index_${chapter.catNum}", chapter.trackIndex)
@@ -133,7 +137,7 @@ class PlaybackPersistence @Inject constructor(
             .commit() // sync write — survives process death
 
         val now = System.currentTimeMillis()
-        if (auth.isLoggedIn && (force || now - lastCheckpointTime > 10_000)) {
+        if (!ended && auth.isLoggedIn && (force || now - lastCheckpointTime > 10_000)) {
             lastCheckpointTime = now
             appScope.launch { history.postCheckpoint(chapter.catNum, chapter.trackId, (pos / 1000).toInt()) }
         }

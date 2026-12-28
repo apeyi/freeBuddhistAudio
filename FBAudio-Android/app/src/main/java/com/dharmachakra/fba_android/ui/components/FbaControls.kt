@@ -1,5 +1,6 @@
 package com.dharmachakra.fba_android.ui.components
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,10 +55,11 @@ fun FbaPrimaryButton(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clip(shape)
             .background(MaterialTheme.colorScheme.primary)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -65,7 +67,8 @@ fun FbaPrimaryButton(
             Icon(icon, contentDescription = null, tint = FbaColors.white, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, color = FbaColors.white, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = FbaColors.white, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

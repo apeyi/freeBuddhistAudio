@@ -1,5 +1,6 @@
 package com.dharmachakra.fba_android.ui.myfba
 
+import com.dharmachakra.fba_android.ui.components.FbaSheet
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -64,7 +65,7 @@ private fun questions(device: String) = listOf(
     "How do I hear Order talks and seminar transcripts?" to
         "Order talks and Sangharakshita's seminar transcripts are for Order members. Sign in with your Triratna account and they appear in the app.",
     "A talk won't play. What can I try?" to
-        "Check your connection and try again. Where a talk has a Remastered and an Original version, try the other one, or download the talk. If it still won't play, please report the problem below and we'll look into it.",
+        "Check your connection and try again. Where a talk has an Original and an Enhanced version, try the other one, or download the talk. If it still won't play, please report the problem below and we'll look into it.",
 )
 
 /** Help and support: common questions, Email us, Report a problem with a talk, the site's help pages. */
@@ -145,8 +146,8 @@ fun HelpScreen(
             state.recentlyListened.filter { it.catNum != playing?.catNum }.take(8)
                 .forEach { add(Triple(it.title, it.speaker, it.catNum)) }
         }
-        ModalBottomSheet(onDismissRequest = { pickTalk = false }, containerColor = Color.White) {
-            Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
+        FbaSheet({ pickTalk = false }) {
+            Column {
                 Text("Which talk?", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp))
                 if (choices.isEmpty()) {
                     Text("Play the talk first, then report the problem from its page or here.", fontSize = 15.sp,

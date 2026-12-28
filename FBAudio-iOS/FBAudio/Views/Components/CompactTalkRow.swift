@@ -40,7 +40,7 @@ struct CompactTalkRow: View {
                             .foregroundStyle(isCurrent ? page.deep : FbaColors.black)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
-                        let line = isCurrent ? ["Playing", meta].filter { !$0.isEmpty }.joined(separator: " · ") : meta
+                        let line = isCurrent ? [isPlaying ? "Playing" : "Paused", meta].filter { !$0.isEmpty }.joined(separator: " · ") : meta
                         if !line.isEmpty {
                             Text(line).font(.footnote).foregroundStyle(isCurrent ? page.deep : FbaColors.meta).lineLimit(1)
                         }

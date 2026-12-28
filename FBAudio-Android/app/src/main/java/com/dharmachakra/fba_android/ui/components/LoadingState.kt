@@ -28,6 +28,7 @@ fun ErrorMessage(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    RetryWhenOnline(onRetry)
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(

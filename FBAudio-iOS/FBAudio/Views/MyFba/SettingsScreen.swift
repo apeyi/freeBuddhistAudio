@@ -13,6 +13,7 @@ struct SettingsScreen: View {
     @ObservedObject private var auth = AuthRepository.shared
     @ObservedObject private var downloadManager = DownloadManager.shared
     @Environment(\.openURL) private var openURL
+    @EnvironmentObject private var player: AudioPlayer
     @State private var clearHistory = false
     @State private var removeDownloads = false
     /// The site's talk languages, for the names on the Talk languages row.
@@ -120,6 +121,8 @@ struct SettingsScreen: View {
     private func clear(alsoAccount: Bool) {
         PersistenceManager.shared.clearRecentlyListened()
         CloudSync.shared.clearHistory()
+        // A talk waiting in the Now Playing bar goes too; one that is playing carries on.
+        if !player.isPlaying { player.dismissNowPlaying() }
         // The account forgets the whole history and every saved position, for good.
         if alsoAccount { Task { await HistoryRepository.shared.clearAccountHistory() } }
     }

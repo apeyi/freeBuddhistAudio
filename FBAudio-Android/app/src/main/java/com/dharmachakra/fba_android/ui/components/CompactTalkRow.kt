@@ -99,7 +99,7 @@ fun CompactTalkRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val line = if (isCurrent) listOf("Playing", meta).filter { it.isNotBlank() }.joinToString(" · ") else meta
+            val line = if (isCurrent) listOf(if (isPlaying) "Playing" else "Paused", meta).filter { it.isNotBlank() }.joinToString(" · ") else meta
             if (line.isNotBlank()) {
                 Text(line, fontSize = 13.sp, color = if (isCurrent) accent else FbaColors.meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

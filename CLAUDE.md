@@ -19,7 +19,7 @@ A mobile app for the [Free Buddhist Audio](https://www.freebuddhistaudio.com/) a
 - `mitra_study.json` — 22 modules, 76 talks
 - `images/` — sangharakshita.jpg, fba_logo.jpg
 - `tile-icons/` — the white icons on the generated tiles (SVG) and `icons.json` (family, opacity, scale, centre)
-- `tile-icons-private/` — gitignored: more icons whose licence forbids a public repo. **Never commit them or their path data.** Used when the folder is there at build time; everything works without it
+- `tile-icons-private/` — gitignored: more icons whose licence forbids a public repo. **Never commit them or their path data.** Used when the folder is there at build time; everything works without it. TestFlight builds get them from a Codemagic secret (`TILE_ICONS_B64`, group `tile_icons`) and stop if it is missing
 
 Android reads these at **build time** via a Gradle codegen task (`buildSrc/GenerateSharedData.kt`) that generates Kotlin source files and copies images into drawable resources.
 
@@ -98,6 +98,9 @@ APK is attached as a release asset.
 ## Key Architecture Notes
 
 - **Brand color**: hardcoded `#A85D21` on both platforms, used for controls/accents only — body text is black (spec v1.0). Android: no dynamic/Material You colors. iOS: `Color.saffronOrange` used via `.tint()`.
+- **Always light**: the v1.0 design has no dark colours, so both apps ignore the phone's dark setting (Android `FBATheme(darkTheme = false)` and light system bars in `MainActivity`; iOS `UIUserInterfaceStyle: Light` in `project.yml`).
+- **Player layout** (`PlayerLayout`, pure, mirrored tests): the picture shrinks so that play/pause is in view without scrolling; a phone on its side gets the controls next to it.
+- **No connection**: error pages and Home/Explore load again by themselves when the phone is back online (`RetryWhenOnline` on both; Android `ErrorMessage`, iOS `RetryButton`). A paused talk stays paused after a reconnect. A finished talk keeps no resume point, so it doesn't come back in the bar as "Continue listening".
 - **Tabs**: Home · Search · Downloads · Donate · My FBA (Donate opens the web donation page; the Join page exists but is only reached via download gating). Recently listened lives on My FBA. Home is the spec v1.0 layout (header, Sangharakshita, Digital Legacy, Collections, Support, Connect); Collections is the hub for Introductions/Meditations/Latest/Themes/Series/People/Places plus FBA's curated collections. See `docs/spec-v1.0-pre-api.md`.
 - **Content layer**: everything comes from FBA's `/api/v2` through the generated clients (Android `api/`, iOS `FBAudio/Api/`; regenerate with `scripts/generate-api-client.sh` and `scripts/generate-ios-api-client.sh`). `V2Catalogue` maps the v2 models onto the app's own shapes (`Talk` via the pure `V2TalkMapper`, `ListPage`, `SearchResult`, `MenuNode`); `ContentRepository` caches the menu, lists, series and the Digital Legacy page on disk for 24 h (`ContentCache`) and forgets them when the listener signs in or out. Lists are addressed by `ContentSource` (api | named | browse | series), string-encoded into routes; its website-shaped paths (`/browse?s=…`, `/series/details?num=…`) are only stable ids. The app no longer reads the website's HTML.
 - **Tile icons** (`TileIconRules`, pure, mirrored tests with a pinned seed): Home, Explore's Start here and Themes get icons at random; one family never touches, no repeat within 8 tiles (closer only when there are too few icons), least used first, People always a Buddha. `TileIcons` keeps one selection until the app restarts and gives a collection's header the icon of the tapped tile. `TileIconArt` reads the shared SVGs at runtime (Android gets them as assets through `GenerateSharedData`).

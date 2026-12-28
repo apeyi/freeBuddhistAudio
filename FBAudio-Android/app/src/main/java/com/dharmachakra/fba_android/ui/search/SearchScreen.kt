@@ -1,5 +1,8 @@
 package com.dharmachakra.fba_android.ui.search
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.activity.compose.BackHandler
 import com.dharmachakra.fba_android.domain.PodcastRules
 import com.dharmachakra.fba_android.ui.list.ListRules
 import androidx.compose.foundation.layout.size
@@ -93,6 +96,8 @@ fun SearchScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val player = playerViewModel?.uiState?.collectAsStateWithLifecycle()?.value
     val focusManager = LocalFocusManager.current
+    // "See all" of one group: Back returns to all the results, not to the previous tab.
+    BackHandler(enabled = state.expanded != null) { viewModel.setExpanded(null) }
 
     LaunchedEffect(state.navigateToCatNum) {
         state.navigateToCatNum?.let {
@@ -136,7 +141,7 @@ fun SearchScreen(
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { viewModel.search(); focusManager.clearFocus() }),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search talks, series, speakers" },
                         )
                     }
                     if (state.query.isNotEmpty()) {

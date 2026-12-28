@@ -1,5 +1,15 @@
 package com.dharmachakra.fba_android.ui.player
 
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.ColumnScope
+import com.dharmachakra.fba_android.ui.components.CapTextSize
+import com.dharmachakra.fba_android.ui.components.FbaSheet
+import com.dharmachakra.fba_android.ui.components.LoadingIndicator
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -155,13 +165,17 @@ fun PlayerScreen(
 ) {
     val state by playerViewModel.uiState.collectAsStateWithLifecycle()
     val sleep by playerViewModel.sleepTimerState.collectAsStateWithLifecycle()
-    val talk = state.currentTalk ?: run { LaunchedEffect(Unit) { onBack() }; return }
+    val talk = state.currentTalk
+    if (talk == null) {
+        if (state.isStarting) LoadingIndicator() else LaunchedEffect(Unit) { onBack() }
+        return
+    }
     val tracks = talk.tracks
     val multiTrack = tracks.size > 1
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
 
-    var sheet by remember { mutableStateOf<PlayerSheet?>(null) }
+    var sheet by rememberSaveable { mutableStateOf<PlayerSheet?>(null) }
 
     // Light status bar icons on the coloured background while the player is open.
     val view = LocalView.current
@@ -178,6 +192,30 @@ fun PlayerScreen(
         val dragY = remember { Animatable(0f) }
         val scope = rememberCoroutineScope()
         val closeThreshold = with(LocalDensity.current) { 140.dp.toPx() }
+        // Swipe down to close: the page itself scrolls when it has to, so the swipe is what's
+        // left of a downward scroll once the page is at its top.
+        val swipeDown = remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (dragY.value <= 0f || available.y >= 0f) return Offset.Zero
+                    val taken = available.y.coerceAtLeast(-dragY.value)
+                    scope.launch { dragY.snapTo(dragY.value + taken) }
+                    return Offset(0f, taken)
+                }
+
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    if (available.y <= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
+                    scope.launch { dragY.snapTo(dragY.value + available.y) }
+                    return Offset(0f, available.y)
+                }
+
+                override suspend fun onPreFling(available: Velocity): Velocity {
+                    if (dragY.value <= 0f) return Velocity.Zero
+                    if (dragY.value > closeThreshold) onBack() else scope.launch { dragY.animateTo(0f) }
+                    return available
+                }
+            }
+        }
 
         Box(
             Modifier
@@ -186,21 +224,15 @@ fun PlayerScreen(
                 .background(Brush.verticalGradient(0f to Color(gradient.top), 0.45f to Color(gradient.mid), 1f to Color(gradient.bottom)))
                 .background(Mute.copy(alpha = 0.15f))
                 .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.05f), 0.6f to Color.Black.copy(alpha = 0.1f), 1f to Color.Black.copy(alpha = 0.3f)))
-                .pointerInput(Unit) {
-                    detectVerticalDragGestures(
-                        onDragEnd = {
-                            scope.launch {
-                                if (dragY.value > closeThreshold) onBack() else dragY.animateTo(0f)
-                            }
-                        },
-                    ) { _, dy -> scope.launch { dragY.snapTo((dragY.value + dy).coerceAtLeast(0f)) } }
-                },
+                .nestedScroll(swipeDown),
         ) {
+            BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            // Large text needs room of its own, taken from the picture.
+            val largeText = (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f) * 260f
+            val layout = PlayerLayout.forSize(maxWidth.value, maxHeight.value - largeText)
             Column(
                 Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
                     .verticalScroll(rememberScrollState()),
             ) {
                 // ---- Header: close, Playing from ----
@@ -228,18 +260,16 @@ fun PlayerScreen(
                     Spacer(Modifier.size(40.dp))
                 }
 
-                Column(
-                    Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(22.dp),
-                ) {
+                val artworkAndTitle: @Composable ColumnScope.() -> Unit = {
                     TalkArtwork(
                         talk = talk,
                         aspect = 372f / 272f,
-                        modifier = Modifier.fillMaxWidth().height(272.dp).clip(RoundedCornerShape(16.dp)),
+                        modifier = Modifier.fillMaxWidth().height(layout.artworkHeight.dp).clip(RoundedCornerShape(16.dp)),
                     )
 
                     TitleBlock(talk, state, multiTrack, onSpeakerClick, playerViewModel)
-
+                }
+                val controls: @Composable ColumnScope.() -> Unit = {
                     Scrubber(
                         positionMs = state.currentPosition,
                         durationMs = state.duration,
@@ -291,6 +321,17 @@ fun PlayerScreen(
                         onMore = { sheet = PlayerSheet.MORE },
                     )
                 }
+                val edges = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 24.dp)
+                if (layout.sideBySide) {
+                    // A phone on its side: the controls next to the artwork, all in view.
+                    Row(edges, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp), content = artworkAndTitle)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(22.dp), content = controls)
+                    }
+                } else {
+                    Column(edges, verticalArrangement = Arrangement.spacedBy(22.dp)) { artworkAndTitle(); controls() }
+                }
+            }
             }
         }
 
@@ -399,8 +440,7 @@ private fun TitleBlock(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                 Image(painterResource(R.drawable.dharmachakra_gold), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("digitally remastered", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = White88,
-                    textDecoration = TextDecoration.Underline)
+                Text("digitally remastered", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = White88)
             }
         }
         val track = talk.tracks.getOrNull(state.currentTrackIndex)
@@ -423,6 +463,7 @@ private fun TitleBlock(
                 Switch(
                     checked = state.useRemaster,
                     onCheckedChange = { vm.setUseRemaster(it) },
+                    modifier = Modifier.semantics { contentDescription = "Enhanced version" },
                     enabled = !state.versionLocked,
                     colors = SwitchDefaults.colors(
                         checkedTrackColor = Color.White.copy(alpha = 0.35f),
@@ -576,7 +617,7 @@ private fun ToolsRow(
     onShare: () -> Unit,
     onMore: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+    CapTextSize { Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         when (downloadStatus) {
             DownloadStatus.COMPLETE -> WhiteTool("Downloaded", Icons.Default.DownloadDone, onDownload)
             DownloadStatus.DOWNLOADING, DownloadStatus.PENDING -> WhiteTool("Downloading", null, onDownload) {
@@ -588,7 +629,7 @@ private fun ToolsRow(
         WhiteTool("Donate", Icons.Default.Favorite, onDonate)   // white heart on the coloured player
         WhiteTool("Share", Icons.Default.Share, onShare)
         WhiteTool("More", Icons.Default.MoreVert, onMore, contentDescription = "More options")
-    }
+    } }
 }
 
 @Composable
@@ -632,8 +673,8 @@ private fun MoreSheet(
     onCopyLink: () -> Unit,
     onReport: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
+    FbaSheet(onDismiss) {
+        Column {
             @Composable fun row(label: String, value: String? = null, action: () -> Unit) = ListItem(
                 headlineContent = { Text(label) },
                 trailingContent = value?.let { { Text(it, color = FbaColors.meta) } },
@@ -666,8 +707,8 @@ private fun <T> ChoiceSheet(
     onDismiss: () -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
+    FbaSheet(onDismiss) {
+        Column {
             Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp))
             Text(subtitle, fontSize = 14.sp, color = FbaColors.meta, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))
             options.forEach { (label, value) ->

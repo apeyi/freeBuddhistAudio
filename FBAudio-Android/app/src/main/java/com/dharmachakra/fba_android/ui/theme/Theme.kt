@@ -1,6 +1,5 @@
 package com.dharmachakra.fba_android.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -162,10 +161,13 @@ private fun ProvideScheme(set: AccentSet, darkTheme: Boolean, content: @Composab
     }
 }
 
-/** App root theme: hourly accent by default; [accent] overrides it (tests, previews). */
+/**
+ * App root theme: hourly accent by default; [accent] overrides it (tests, previews).
+ * Always light: the v1.0 design has no dark colours, so the phone's dark setting is not followed.
+ */
 @Composable
 fun FBATheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = false,
     accent: AccentSet? = null,
     content: @Composable () -> Unit,
 ) {
@@ -180,7 +182,7 @@ fun FBATheme(
  * features go Order blue. Everything inside reads MaterialTheme / [LocalPageColors] as usual.
  */
 @Composable
-fun PageColorScope(theme: PageTheme, darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun PageColorScope(theme: PageTheme, darkTheme: Boolean = false, content: @Composable () -> Unit) {
     if (theme == PageTheme.HOURLY) { content(); return }
     ProvideScheme(accentFor(theme, LocalHourlyAccent.current), darkTheme, content)
 }

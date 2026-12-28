@@ -21,6 +21,9 @@ data class DownloadEntity(
 ) {
     /** A COMPLETE row with no audio file is a transcript-only download. */
     val isTranscriptOnly: Boolean get() = status == DownloadStatus.COMPLETE && filePath.isBlank()
+
+    /** The state of the talk's audio: null when only the transcript is saved. */
+    val audioStatus: DownloadStatus? get() = status.takeUnless { isTranscriptOnly }
 }
 
 enum class DownloadStatus {

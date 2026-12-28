@@ -40,7 +40,7 @@ struct DetailScreen: View {
             } else if let error {
                 VStack(spacing: 16) {
                     Text(error).foregroundStyle(.secondary)
-                    Button("Retry") { loadTalk() }
+                    RetryButton { loadTalk() }
                 }
             } else if let talk {
                 content(talk)
@@ -121,7 +121,7 @@ struct DetailScreen: View {
 
                 if talk.hasRemaster {
                     VersionSwitch(enhanced: $useRemaster,
-                                  enabled: downloadManager.downloads[catNum]?.status != .complete) { value in
+                                  enabled: !downloadManager.isDownloaded(catNum)) { value in
                         AppSettings.shared.setRemasterChoice(catNum, useRemaster: value)
                         if isActive { player.setUseRemaster(value) }
                     }

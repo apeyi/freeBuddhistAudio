@@ -19,7 +19,7 @@ struct MenuListScreen: View {
             } else if let error {
                 VStack(spacing: 8) {
                     Text(error).foregroundStyle(.secondary)
-                    Button("Retry") { Task { await load() } }
+                    RetryButton { Task { await load() } }
                 }
             } else if nodes.isEmpty {
                 Text("Nothing here yet").foregroundStyle(.secondary)
@@ -45,7 +45,7 @@ struct MenuListScreen: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(capitalizedFirst(node.label))
                                     .font(.body).foregroundStyle(.primary)
-                                if isIndex {
+                                if isIndex && node.label.lowercased().hasPrefix("all ") {
                                     Text("Complete list, A to Z").font(.caption).foregroundStyle(.secondary)
                                 } else if node.hasChildren {
                                     Text("\(node.children.count) entries").font(.caption).foregroundStyle(.secondary)

@@ -51,6 +51,11 @@ class DetailViewModel @Inject constructor(
         loadRelated()
     }
 
+    /** The version may have been switched in the player since this page was opened. */
+    fun refreshVersion() {
+        _uiState.value = _uiState.value.copy(useRemaster = settings.useRemaster(catNum))
+    }
+
     fun loadTalk() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)

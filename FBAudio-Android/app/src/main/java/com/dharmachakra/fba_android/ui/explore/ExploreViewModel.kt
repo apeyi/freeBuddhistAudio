@@ -46,7 +46,14 @@ data class ExploreUiState(
     val followedPodcasts: Set<String> = emptySet(),
     /** A random start into the rainbow, so Explore's panels vary between visits. */
     val rainbowStart: Int = (0..9).random(),
-)
+    /** One or more rows couldn't be loaded. */
+    val rowsFailed: Boolean = false,
+) {
+    /** Nothing from FBA to show: the page says so instead of staying almost empty. */
+    val nothingLoaded: Boolean
+        get() = rowsFailed && newOnFba.isEmpty() && popular.isEmpty() && latestSeries.isEmpty() &&
+            speakers.isEmpty() && podcasts.isEmpty()
+}
 
 /**
  * Explore (SPEC "Explore"): rows to discover more of the archive. Each row loads on its own, so
@@ -63,6 +70,9 @@ class ExploreViewModel @Inject constructor(
 
     private fun update(f: (ExploreUiState) -> ExploreUiState) { _uiState.value = f(_uiState.value) }
 
+    /** The rows that couldn't be loaded (no connection, say), to try again. */
+    private val failedRows = LinkedHashMap<String, suspend () -> Unit>()
+
     init {
         viewModelScope.launch {
             recentlyListened.getRecentlyListened().collect { rows ->
@@ -71,32 +81,36 @@ class ExploreViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { settings.followedPodcasts.collect { f -> update { it.copy(followedPodcasts = f) } } }
-        launchRow {
+        launchRow("podcasts") {
             val rows = content.getPodcasts().map { p ->
                 PodcastRow(p, runCatching { content.getEpisodes(p.slug) }.getOrDefault(emptyList()).take(PodcastRules.EXPLORE_EPISODES))
             }
+            check(rows.isNotEmpty())   // these calls answer with nothing when there is no connection
             update { it.copy(podcasts = rows) }
         }
-        launchRow { val v = page(ContentSource.ApiCollection("latest")).filter { it.isTalk() }.take(10); update { it.copy(newOnFba = v) } }
-        launchRow { val v = page(ContentSource.ApiCollection("popular")).filter { it.isTalk() }.take(10); update { it.copy(popular = v) } }
-        launchRow { val v = page(ContentSource.ApiCollection("series_latest")).take(10); update { it.copy(latestSeries = v) } }
-        launchRow { val v = page(ContentSource.ApiCollection("remastered")).filter { it.isTalk() }.take(6); update { it.copy(remastered = v) } }
-        launchRow {
+        launchRow("latest") { val v = page(ContentSource.ApiCollection("latest")).filter { it.isTalk() }.take(10); update { it.copy(newOnFba = v) } }
+        launchRow("popular") { val v = page(ContentSource.ApiCollection("popular")).filter { it.isTalk() }.take(10); update { it.copy(popular = v) } }
+        launchRow("series") { val v = page(ContentSource.ApiCollection("series_latest")).take(10); update { it.copy(latestSeries = v) } }
+        launchRow("remastered") { val v = page(ContentSource.ApiCollection("remastered")).filter { it.isTalk() }.take(6); update { it.copy(remastered = v) } }
+        launchRow("people") {
             val sections = content.getHomeSections()
+            check(sections.isNotEmpty())
             update { it.copy(speakers = sections["speakers"].orEmpty().take(10), places = sections["places"].orEmpty().take(10)) }
         }
-        launchRow {
+        launchRow("languages") {
             val v = content.getLanguages().filter { l -> l.code != "en" }
                 .sortedBy { l -> LANGUAGE_ORDER.indexOf(l.code).let { i -> if (i < 0) LANGUAGE_ORDER.size else i } }
+            check(v.isNotEmpty())
             update { it.copy(languages = v) }
         }
-        launchRow {
+        launchRow("menu") {
             val menu = content.getMenu()
             update { it.copy(themes = THEMES, startHere = startHere(menu)) }
         }
-        launchRow {
+        launchRow("archive") {
             // From the archive: a different year each visit, one with enough talks to show.
             val years = content.getIndexEntries("years").mapNotNull { it.title.trim().toIntOrNull() }.filter { it in 1965..2019 }.shuffled()
+            check(years.isNotEmpty())
             // A year with enough talks to be worth a row (up to a few tries).
             for (year in years.take(4)) {
                 val p = content.getPage(ContentSource.Browse("/browse?y=$year"), 1)
@@ -108,8 +122,24 @@ class ExploreViewModel @Inject constructor(
         }
     }
 
-    private fun launchRow(block: suspend () -> Unit) {
-        viewModelScope.launch { runCatching { block() } }
+    private fun launchRow(key: String, block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failedRows[key] = block
+            }
+            update { it.copy(rowsFailed = failedRows.isNotEmpty()) }
+        }
+    }
+
+    /** Load the rows that failed again: from the Retry button, on coming back, or when the phone is online again. */
+    fun retryFailed() {
+        val again = failedRows.toMap()
+        failedRows.clear()
+        again.forEach { (key, block) -> launchRow(key, block) }
     }
 
     private suspend fun page(source: ContentSource) = content.getPage(source, 1).items

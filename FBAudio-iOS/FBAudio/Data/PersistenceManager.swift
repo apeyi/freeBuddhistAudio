@@ -126,6 +126,9 @@ class PersistenceManager {
         defaults.set(trackIndex, forKey: "last_track_index_\(catNum)")
     }
 
+    /// False once a talk is finished: there is nothing to continue.
+    func hasResumePoint(_ catNum: String) -> Bool { defaults.object(forKey: "last_position_\(catNum)") != nil }
+
     func clearResumePoint(_ catNum: String) {
         for prefix in ["last_position_", "last_track_index_"] { defaults.removeObject(forKey: prefix + catNum) }
     }
@@ -155,6 +158,7 @@ class PersistenceManager {
     /// Clear listening history: the list and every resume point on this phone.
     func clearRecentlyListened() {
         defaults.removeObject(forKey: recentlyListenedKey)
+        clearLastCatNum()
         let prefixes = ["last_position_", "last_track_index_", "last_duration_"]
         for key in defaults.dictionaryRepresentation().keys where prefixes.contains(where: key.hasPrefix) {
             defaults.removeObject(forKey: key)

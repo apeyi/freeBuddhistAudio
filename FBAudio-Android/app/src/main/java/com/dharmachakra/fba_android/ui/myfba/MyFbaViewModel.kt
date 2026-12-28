@@ -73,6 +73,7 @@ class MyFbaViewModel @Inject constructor(
             recentlyListenedDao.deleteAll()
             val prefs = resolver.prefs
             prefs.edit().apply {
+                remove("last_cat_num")   // the talk waiting in the Now Playing bar
                 prefs.all.keys.filter { it.startsWith("last_position_") || it.startsWith("last_track_index_") || it.startsWith("last_duration_") }
                     .forEach { remove(it) }
             }.apply()

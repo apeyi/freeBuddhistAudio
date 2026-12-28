@@ -118,7 +118,7 @@ struct TranscriptScreen: View {
             Text(error ?? "This transcript could not be opened.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button("Retry") { Task { await load() } }
+            RetryButton { Task { await load() } }
         }
         .padding(.horizontal, FbaDimens.margin)
     }
@@ -445,7 +445,7 @@ private struct ListenTool: View {
             return
         }
         Task {
-            if let talk = await TalkRepository.shared.getTalkDetailForPlayback(catNum) { player.playTalk(talk) }
+            await player.playTalk(catNum: catNum)
         }
     }
 }

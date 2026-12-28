@@ -34,6 +34,7 @@ struct ExploreScreen: View {
     @State private var archiveYear: Int?
     @State private var archiveTalks: [SearchResult] = []
     @State private var archiveCount = 0
+    @State private var loadFinished = false
     @State private var rainbowStart = Int.random(in: 0..<10)
     @Environment(\.pageColors) private var page
 
@@ -68,6 +69,13 @@ struct ExploreScreen: View {
             VStack(alignment: .leading, spacing: 28) {
                 Text("Explore the archive").font(.largeTitle.weight(.bold)).foregroundStyle(FbaColors.black)
                     .padding(.horizontal, FbaDimens.margin).padding(.top, 8)
+                if nothingLoaded {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Couldn't load the archive. Please check your connection.").foregroundStyle(FbaColors.meta)
+                        FbaPrimaryButton(title: "Retry") { reload() }
+                    }
+                    .padding(.horizontal, FbaDimens.margin)
+                }
                 if recent.isEmpty {
                     if !startHere.isEmpty {
                         row("Start here", subtitle: "A few good places to begin.") {
@@ -202,9 +210,21 @@ struct ExploreScreen: View {
         }
         .task { await load() }
         .task { await loadPodcasts() }
+        .retryWhenOnline { reload() }
     }
 
     // MARK: - Data
+
+    /// Nothing from FBA to show: the page says so instead of staying almost empty.
+    private var nothingLoaded: Bool {
+        loadFinished && newOnFba.isEmpty && popular.isEmpty && latestSeries.isEmpty && speakers.isEmpty && podcasts.isEmpty
+    }
+
+    private func reload() {
+        loadFinished = false
+        Task { await load() }
+        Task { await loadPodcasts() }
+    }
 
     /// The podcast rows load on their own, like the other rows.
     private func loadPodcasts() async {
@@ -213,10 +233,11 @@ struct ExploreScreen: View {
         for podcast in await repo.getPodcasts() {
             rows.append(await repo.getPodcastRow(podcast, count: PodcastRules.exploreEpisodes))
         }
-        podcasts = rows
+        if !rows.isEmpty { podcasts = rows }
     }
 
     private func load() async {
+        defer { loadFinished = true }
         let repo = ContentRepository.shared
         func talks(_ p: ListPage?) -> [SearchResult] { (p?.items ?? []).filter { !$0.isSeries && !$0.isCollection && !$0.isBrowseLink } }
         async let latest = try? repo.getPage(.apiCollection("latest", title: ""), page: 1)
@@ -225,16 +246,20 @@ struct ExploreScreen: View {
         async let legacy = try? repo.getPage(.apiCollection("remastered", title: ""), page: 1)
         async let sections = repo.getHomeSections()
         async let langs = repo.getLanguages()
-        newOnFba = Array(talks(await latest).prefix(10))
-        popular = Array(talks(await pop).prefix(10))
-        latestSeries = Array(((await series)?.items ?? []).prefix(10))
-        remastered = Array(talks(await legacy).prefix(6))
+        // A row that can't be fetched keeps what it shows.
+        if let p = await latest { newOnFba = Array(talks(p).prefix(10)) }
+        if let p = await pop { popular = Array(talks(p).prefix(10)) }
+        if let p = await series { latestSeries = Array(p.items.prefix(10)) }
+        if let p = await legacy { remastered = Array(talks(p).prefix(6)) }
         let s = await sections
-        speakers = Array((s["speakers"] ?? []).prefix(10))
-        places = Array((s["places"] ?? []).prefix(10))
-        languages = (await langs).filter { $0.code != "en" }.sorted {
-            (Self.languageOrder.firstIndex(of: $0.code) ?? 99) < (Self.languageOrder.firstIndex(of: $1.code) ?? 99)
+        if !s.isEmpty {
+            speakers = Array((s["speakers"] ?? []).prefix(10))
+            places = Array((s["places"] ?? []).prefix(10))
         }
+        let allLanguages = await langs
+        if !allLanguages.isEmpty { languages = allLanguages.filter { $0.code != "en" }.sorted {
+            (Self.languageOrder.firstIndex(of: $0.code) ?? 99) < (Self.languageOrder.firstIndex(of: $1.code) ?? 99)
+        } }
         if startHere.isEmpty, let menu = try? await repo.getMenu() {
             let groups = SiteMenuParser.section(menu, "collections")?.children.dropFirst().prefix(6) ?? []
             startHere = groups.flatMap { $0.hasChildren ? $0.children : [$0] }

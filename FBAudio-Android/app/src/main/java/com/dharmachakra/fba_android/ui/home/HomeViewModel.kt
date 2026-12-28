@@ -32,18 +32,28 @@ class HomeViewModel @Inject constructor(
     val uiState: StateFlow<HomeUiState> = _uiState
     val authState: StateFlow<AuthState> = auth.state
 
-    init {
-        viewModelScope.launch {
+    private var loadingLegacy = false
+    private var loadingFeatured = false
+
+    init { loadMissing() }
+
+    /** Fetch what isn't there yet: at the start, on coming back, and when the phone is online again. */
+    fun loadMissing() {
+        // Fetch first, then update: reading the state before the fetch would overwrite
+        // whatever the other loader set in the meantime.
+        if (_uiState.value.digitalLegacy == null && !loadingLegacy) viewModelScope.launch {
+            loadingLegacy = true
             // Warm the menu cache so Collections/Themes/People/Places open instantly.
             try { content.getMenu() } catch (_: Exception) { }
-            // Fetch first, then update: reading the state before the fetch would overwrite
-            // whatever the other loader set in the meantime.
             val legacy = content.getDigitalLegacy()
             _uiState.update { it.copy(digitalLegacy = legacy) }
+            loadingLegacy = false
         }
-        viewModelScope.launch {
+        if (_uiState.value.featured.isEmpty() && !loadingFeatured) viewModelScope.launch {
+            loadingFeatured = true
             val featured = content.getFeatured().shuffled()
             _uiState.update { it.copy(featured = featured) }
+            loadingFeatured = false
         }
     }
 }

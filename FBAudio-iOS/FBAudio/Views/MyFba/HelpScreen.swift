@@ -15,7 +15,7 @@ struct HelpScreen: View {
         ("How do I hear Order talks and seminar transcripts?",
          "Order talks and Sangharakshita's seminar transcripts are for Order members. Sign in with your Triratna account and they appear in the app."),
         ("A talk won't play. What can I try?",
-         "Check your connection and try again. Where a talk has a Remastered and an Original version, try the other one, or download the talk. If it still won't play, please report the problem below and we'll look into it."),
+         "Check your connection and try again. Where a talk has an Original and an Enhanced version, try the other one, or download the talk. If it still won't play, please report the problem below and we'll look into it."),
     ]
 
     private struct TalkChoice: Identifiable, Hashable {

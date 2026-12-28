@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -109,8 +110,15 @@ fun FBAApp(
         val hideBottomBar = currentRoute == Routes.PLAYER || currentRoute == Routes.LOGIN
         val playerState by playerViewModel.uiState.collectAsStateWithLifecycle()
 
+        playerState.message?.let { message ->
+            LaunchedEffect(message) {
+                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                playerViewModel.messageShown()
+            }
+        }
+
         // Post-playback delete prompt for downloaded talks
-        if (playerState.showDeleteDownloadPrompt) {
+        if (playerState.deletePromptCatNum != null) {
             AlertDialog(
                 onDismissRequest = { playerViewModel.dismissDeletePrompt() },
                 title = { Text("Delete download?") },
@@ -130,7 +138,8 @@ fun FBAApp(
 
         // Up next: offered when a talk finishes, wherever it was played from.
         val upNext by playerViewModel.upNext.collectAsStateWithLifecycle()
-        upNext?.let { offer ->
+        // One question at a time: the offer waits for "Delete download?".
+        upNext?.takeIf { playerState.deletePromptCatNum == null }?.let { offer ->
             com.dharmachakra.fba_android.ui.player.UpNextSheet(
                 state = offer,
                 onPlayNow = { playerViewModel.playUpNext() },
@@ -182,6 +191,8 @@ fun FBAApp(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
+                    // The pages' own top bars must not leave room for the status bar a second time.
+                    .consumeWindowInsets(paddingValues)
             ) {
                 NavGraph(
                     navController = navController,
@@ -219,9 +230,12 @@ private fun FbaNavigationBar(
     onDonate: () -> Unit,
 ) {
     // Single-top + save/restore state so re-tapping a tab doesn't recreate its ViewModel,
-    // and if the tab is already in the back stack (e.g. Search → talk), pop back to it.
+    // tapping the current tab goes back to its first page.
     fun navigateToTab(route: String) {
-        if (navController.popBackStack(route, inclusive = false)) return
+        if (route == currentTab && navController.popBackStack(route, inclusive = false)) return
+        // Home is where every tab starts from: leave the tab we're on as it is, for next time.
+        // (navigate() with restoreState would bring that tab straight back.)
+        if (route == Routes.HOME && navController.popBackStack(route, inclusive = false, saveState = true)) return
         navController.navigate(route) {
             popUpTo(Routes.HOME) { saveState = true }
             launchSingleTop = true
@@ -243,7 +257,7 @@ private fun FbaNavigationBar(
                 selected = selected,
                 onClick = { if (tab.route == null) onDonate() else navigateToTab(tab.route) },
                 icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
-                label = {
+                label = { com.dharmachakra.fba_android.ui.components.CapTextSize {
                     Text(
                         tab.label,
                         maxLines = 1,
@@ -251,7 +265,7 @@ private fun FbaNavigationBar(
                         fontSize = 12.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     )
-                },
+                } },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     selectedTextColor = FbaColors.black,

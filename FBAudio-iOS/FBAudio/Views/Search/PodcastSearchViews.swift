@@ -29,7 +29,7 @@ struct PodcastSearchResults: View {
         } else if let message = results.error {
             VStack(spacing: 8) {
                 Text(message).foregroundStyle(.secondary)
-                Button("Retry", action: onRetry)
+                RetryButton(action: onRetry)
             }
             .frame(maxWidth: .infinity).padding(.top, 40)
         } else if termTooShort {

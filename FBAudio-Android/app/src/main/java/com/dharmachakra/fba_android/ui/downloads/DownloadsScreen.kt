@@ -226,7 +226,7 @@ fun DownloadsScreen(
                     viewModel.deleteDownload(showDeleteConfirm!!)
                     showDeleteConfirm = null
                 }) {
-                    Text("Confirm")
+                    Text("Delete")
                 }
             },
             dismissButton = {
@@ -248,7 +248,7 @@ fun DownloadsScreen(
                     viewModel.deleteAllDownloads()
                     showDeleteAllConfirm = false
                 }) {
-                    Text("Confirm")
+                    Text("Delete")
                 }
             },
             dismissButton = {
