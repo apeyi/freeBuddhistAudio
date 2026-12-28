@@ -40,6 +40,9 @@ object PodcastRules {
             .filter { p -> p.isNotEmpty() && PROMO.none { p.lowercase().startsWith(it) } }
             .joinToString("\n\n")
 
+    /** The two lines of description under a search result: the cleaned text run together, without line breaks. */
+    fun rowDescription(text: String): String = cleanDescription(text).split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+
     /** FBA's podcasts page: what Share and Copy link give for an episode (episodes have no talk page on the site). */
     const val PODCASTS_URL = "https://www.freebuddhistaudio.com/community/podcasts"
 

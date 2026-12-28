@@ -20,7 +20,8 @@ class EnumLenientDecodingTest {
     private fun listItem(kind: String) = """
         {"kind":"$kind","id":"X1","title":"T","subtitle":null,"image":null,"year":null,
          "language":null,"speaker":null,"place":null,"placeName":null,"omOnly":false,
-         "talkCount":null,"hasRemaster":null,"durationSeconds":null,"webUrl":"https://x"}
+         "talkCount":null,"hasRemaster":null,"durationSeconds":null,"webUrl":"https://x",
+         "publishedAt":null,"descriptionText":null}
     """.trimIndent()
 
     @Test fun knownKindDecodes() {

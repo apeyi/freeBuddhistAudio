@@ -57,6 +57,7 @@ fun CompactTalkRow(
     listened: Boolean = false,
     thumbWidth: Dp = 56.dp,
     thumbHeight: Dp = 56.dp,
+    description: String = "",
 ) {
     val accent = MaterialTheme.colorScheme.primary
     Row(
@@ -101,6 +102,9 @@ fun CompactTalkRow(
             val line = if (isCurrent) listOf("Playing", meta).filter { it.isNotBlank() }.joinToString(" · ") else meta
             if (line.isNotBlank()) {
                 Text(line, fontSize = 13.sp, color = if (isCurrent) accent else FbaColors.meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (description.isNotBlank()) {
+                Text(description, fontSize = 13.sp, lineHeight = 18.sp, color = FbaColors.meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         if (onPlay != null) {

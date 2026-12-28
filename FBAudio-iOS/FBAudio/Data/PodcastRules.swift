@@ -67,6 +67,11 @@ enum PodcastRules {
         return paragraphs.joined(separator: "\n\n")
     }
 
+    /// The two lines of description under a search result: the cleaned text run together, without line breaks.
+    static func rowDescription(_ text: String) -> String {
+        cleanDescription(text).components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
     /// FBA's podcasts page: what Share and Copy link give for an episode (episodes have no talk page on the site).
     static let podcastsUrl = "https://www.freebuddhistaudio.com/community/podcasts"
 

@@ -15,6 +15,7 @@ struct CompactTalkRow: View {
     var isPlaying = false
     var listened = false
     var thumbSize = CGSize(width: 56, height: 56)
+    var description = ""
     @Environment(\.pageColors) private var page
 
     var body: some View {
@@ -42,6 +43,10 @@ struct CompactTalkRow: View {
                         let line = isCurrent ? ["Playing", meta].filter { !$0.isEmpty }.joined(separator: " · ") : meta
                         if !line.isEmpty {
                             Text(line).font(.footnote).foregroundStyle(isCurrent ? page.deep : FbaColors.meta).lineLimit(1)
+                        }
+                        if !description.isEmpty {
+                            Text(description).font(.footnote).foregroundStyle(FbaColors.meta).lineLimit(2)
+                                .multilineTextAlignment(.leading)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
