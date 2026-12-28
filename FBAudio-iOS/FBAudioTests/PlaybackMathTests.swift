@@ -87,4 +87,15 @@ final class PlaybackMathTests: XCTestCase {
         XCTAssertEqual(PlaybackMath.remainingSeconds(totalSeconds: 0, tracks: tracks, trackIndex: 0, positionInTrackMs: 0), 0)
         XCTAssertEqual(PlaybackMath.remainingSeconds(totalSeconds: 100, tracks: [], trackIndex: 0, positionInTrackMs: 200_000), 0)
     }
+
+    func testADroppedConnectionIsTriedThreeTimesOtherErrorsOnce() {
+        XCTAssertEqual((0...3).map { PlaybackMath.retryDelayMs(isNetwork: true, retriesUsed: $0) }, [2_000, 4_000, 6_000, nil])
+        XCTAssertEqual((0...1).map { PlaybackMath.retryDelayMs(isNetwork: false, retriesUsed: $0) }, [1_000, nil])
+    }
+
+    func testPlaybackHasRecoveredOnceItMovedOnFromTheError() {
+        XCTAssertFalse(PlaybackMath.hasRecovered(failedAtMs: 60_000, positionMs: 62_000))
+        XCTAssertTrue(PlaybackMath.hasRecovered(failedAtMs: 60_000, positionMs: 65_000))
+        XCTAssertTrue(PlaybackMath.hasRecovered(failedAtMs: 60_000, positionMs: 10_000))
+    }
 }

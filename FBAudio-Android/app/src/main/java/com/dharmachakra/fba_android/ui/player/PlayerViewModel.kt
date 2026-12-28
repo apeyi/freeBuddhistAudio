@@ -126,6 +126,8 @@ class PlayerViewModel @Inject constructor(
     // last-session restore so it can never clobber a user-initiated talk.
     private var userInitiatedPlayback = false
     private var autoRetryCount: Int = 0
+    /** Where the last playback error happened; the retries come back once playback is past it. */
+    private var failedAtMs: Long = 0
 
     private data class RestoreState(val catNum: String, val position: Long, val trackIndex: Int)
 
@@ -144,8 +146,7 @@ class PlayerViewModel @Inject constructor(
                 if (!_uiState.value.playedThisSession) {
                     _uiState.value = _uiState.value.copy(playedThisSession = true)
                 }
-                // Successful playback — clear any prior error and reset retry budget
-                autoRetryCount = 0
+                // Successful playback — clear any prior error (updatePosition gives the retries back)
                 if (_uiState.value.playbackError != null || _uiState.value.isReconnecting) {
                     _uiState.value = _uiState.value.copy(playbackError = null, isReconnecting = false)
                 }
@@ -173,19 +174,21 @@ class PlayerViewModel @Inject constructor(
 
         override fun onPlayerError(error: PlaybackException) {
             android.util.Log.e("PlayerViewModel", "Playback error: ${error.errorCodeName}", error)
-            // Transient network errors: auto-retry a few times (network may be flapping).
+            // Auto-retry: a few times for network errors, once for anything else.
             val isNetwork = error.errorCode in intArrayOf(
                 PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
                 PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
                 PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
             )
-            if (isNetwork && autoRetryCount < 3) {
+            val wait = PlaybackMath.retryDelayMs(isNetwork, autoRetryCount)
+            if (wait != null) {
                 autoRetryCount++
+                failedAtMs = mediaController?.currentPosition ?: 0
                 // Visible feedback while retrying — without it the player just
                 // flip-flops its icon and looks dead during the backoff waits.
                 _uiState.value = _uiState.value.copy(isReconnecting = true)
                 viewModelScope.launch {
-                    delay(2000L * autoRetryCount)
+                    delay(wait)
                     mediaController?.run { prepare(); play() }
                 }
             } else {
@@ -382,6 +385,9 @@ class PlayerViewModel @Inject constructor(
         val controller = mediaController ?: return
         // Don't overwrite restored state if nothing is loaded in the player
         if (controller.mediaItemCount == 0) return
+        if (autoRetryCount > 0 && controller.isPlaying && PlaybackMath.hasRecovered(failedAtMs, controller.currentPosition)) {
+            autoRetryCount = 0
+        }
         _uiState.value = _uiState.value.copy(
             currentPosition = controller.currentPosition.coerceAtLeast(0),
             duration = controller.duration.coerceAtLeast(0),

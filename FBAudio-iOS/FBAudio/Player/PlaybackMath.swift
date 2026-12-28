@@ -74,4 +74,17 @@ enum PlaybackMath {
         if m == 0 { return "\(h) hr left" }
         return "\(h) hr \(m) min left"
     }
+
+    /// How long to wait before trying again after a playback error, or nil to give up and say so.
+    /// A dropped connection gets three tries. Anything else gets one: a seek close to the end of a
+    /// stream can fail once for reasons that are not network errors.
+    static func retryDelayMs(isNetwork: Bool, retriesUsed: Int) -> Int64? {
+        if isNetwork { return retriesUsed < 3 ? 2_000 * Int64(retriesUsed + 1) : nil }
+        return retriesUsed < 1 ? 1_000 : nil
+    }
+
+    /// The retries are only given back once playback has moved on from where it failed.
+    static func hasRecovered(failedAtMs: Int64, positionMs: Int64) -> Bool {
+        abs(positionMs - failedAtMs) >= 5_000
+    }
 }

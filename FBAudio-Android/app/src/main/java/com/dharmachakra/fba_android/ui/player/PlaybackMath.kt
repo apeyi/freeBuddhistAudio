@@ -93,4 +93,18 @@ object PlaybackMath {
             else -> "$h hr $m min left"
         }
     }
+
+    /**
+     * How long to wait before trying again after a playback error, or null to give up and say so.
+     * A dropped connection gets three tries. Anything else gets one: a seek close to the end of a
+     * stream can fail once for reasons that are not network errors.
+     */
+    fun retryDelayMs(isNetwork: Boolean, retriesUsed: Int): Long? = when {
+        isNetwork && retriesUsed < 3 -> 2_000L * (retriesUsed + 1)
+        !isNetwork && retriesUsed < 1 -> 1_000L
+        else -> null
+    }
+
+    /** The retries are only given back once playback has moved on from where it failed. */
+    fun hasRecovered(failedAtMs: Long, positionMs: Long): Boolean = kotlin.math.abs(positionMs - failedAtMs) >= 5_000
 }

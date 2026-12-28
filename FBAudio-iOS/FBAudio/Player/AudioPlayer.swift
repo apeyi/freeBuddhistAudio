@@ -61,6 +61,8 @@ class AudioPlayer: ObservableObject {
     private var lastSaveTime: Date = .distantPast
     private var lastCheckpointTime: Date = .distantPast
     private var autoRetryCount = 0
+    /// Where the last playback error happened; the retries come back once playback is past it.
+    private var failedAt: TimeInterval = 0
     // Pending delayed auto-retry — must be cancellable, or a stale retry fires
     // into a different (healthy) playback started in the meantime.
     private var retryWorkItem: DispatchWorkItem?
@@ -209,6 +211,7 @@ class AudioPlayer: ObservableObject {
         guard let talk = currentTalk, index < talk.tracks.count else { return }
         upNext.dismiss()
         currentTrackIndex = index
+        autoRetryCount = 0
 
         let metaDuration = talk.tracks[safe: index]?.durationSeconds ?? talk.durationSeconds
         if metaDuration > 0 {
@@ -308,7 +311,6 @@ class AudioPlayer: ObservableObject {
                 switch item.status {
                 case .readyToPlay:
                     self.duration = item.duration.seconds.isFinite ? item.duration.seconds : 0
-                    self.autoRetryCount = 0
                     self.playbackError = nil
                     self.isReconnecting = false
                 case .failed:
@@ -357,6 +359,10 @@ class AudioPlayer: ObservableObject {
 
     private func handleTimeUpdate(_ time: CMTime) {
         currentPosition = time.seconds.isFinite ? time.seconds : 0
+        if autoRetryCount > 0, player?.timeControlStatus == .playing,
+           PlaybackMath.hasRecovered(failedAtMs: Int64(failedAt * 1000), positionMs: Int64(currentPosition * 1000)) {
+            autoRetryCount = 0
+        }
         countListening()
 
         // Auto-save every 5 seconds
@@ -433,19 +439,19 @@ class AudioPlayer: ObservableObject {
         let isNetwork = isNetworkError(error)
         print("Playback error: \(error?.localizedDescription ?? "unknown")")
 
-        // Transient network errors: auto-retry a few times (network may be flapping).
-        if isNetwork && autoRetryCount < 3 {
+        // Auto-retry: a few times for network errors, once for anything else.
+        if let wait = PlaybackMath.retryDelayMs(isNetwork: isNetwork, retriesUsed: autoRetryCount) {
             autoRetryCount += 1
+            failedAt = currentPosition
             // Visible feedback while retrying — otherwise the player looks dead
             // during the backoff waits.
             isReconnecting = true
-            let delay = Double(autoRetryCount) * 2.0
             retryWorkItem?.cancel()
             let work = DispatchWorkItem { [weak self] in
                 Task { @MainActor in self?.rebuildAndPlay() }
             }
             retryWorkItem = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(wait) / 1000, execute: work)
         } else {
             isReconnecting = false
             playbackError = isNetwork

@@ -99,4 +99,17 @@ class PlaybackMathTest {
         assertEquals(0, PlaybackMath.remainingSeconds(0, tracks, 0, 0))
         assertEquals(0, PlaybackMath.remainingSeconds(100, emptyList(), 0, 200_000))
     }
+
+    @Test
+    fun `a dropped connection is tried three times, other errors once`() {
+        assertEquals(listOf(2_000L, 4_000L, 6_000L, null), (0..3).map { PlaybackMath.retryDelayMs(true, it) })
+        assertEquals(listOf(1_000L, null), (0..1).map { PlaybackMath.retryDelayMs(false, it) })
+    }
+
+    @Test
+    fun `playback has recovered once it moved on from the error`() {
+        assertEquals(false, PlaybackMath.hasRecovered(60_000, 62_000))
+        assertEquals(true, PlaybackMath.hasRecovered(60_000, 65_000))
+        assertEquals(true, PlaybackMath.hasRecovered(60_000, 10_000))
+    }
 }
