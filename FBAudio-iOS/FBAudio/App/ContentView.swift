@@ -1,6 +1,8 @@
 import SwiftUI
 
-let donateURL = URL(string: "https://www.freebuddhistaudio.com/donate/")!
+/// FBA's privacy policy for the app (Settings, About).
+let privacyURL = URL(string: "https://www.freebuddhistaudio.com/app-privacy")!
+let donateURL = URL(string: "https://www.freebuddhistaudio.com/donate?source=app")!
 
 struct ContentView: View {
     @EnvironmentObject var player: AudioPlayer

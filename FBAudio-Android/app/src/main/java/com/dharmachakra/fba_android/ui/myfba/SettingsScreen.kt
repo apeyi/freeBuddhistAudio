@@ -55,7 +55,7 @@ import com.dharmachakra.fba_android.ui.theme.FbaColors
 /**
  * Settings (SPEC "Settings"): Playback (Play the next talk automatically, Download over Wi-Fi only), Talks (Talk languages),
  * Listening history (Clear listening history), Storage (Downloads, Remove all downloads) and
- * About (Contact support, Version). No remastered setting: the switch is on each remastered talk.
+ * About (Contact support, Privacy policy, Version). No remastered setting: the switch is on each remastered talk.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,6 +63,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onDownloadsClick: () -> Unit = {},
     onContactSupport: () -> Unit = {},
+    onPrivacyPolicy: () -> Unit = {},
     viewModel: MyFbaViewModel = hiltViewModel(),
 ) {
     val talkLanguages by viewModel.talkLanguages.collectAsStateWithLifecycle()
@@ -122,6 +123,7 @@ fun SettingsScreen(
 
             GroupHeader("About")
             NavRow("Contact support", null, onContactSupport)
+            NavRow("Privacy policy", null, onPrivacyPolicy)
             Row(Modifier.fillMaxWidth().padding(horizontal = PageMargin, vertical = 14.dp)) {
                 Text("Version", fontSize = 17.sp, color = FbaColors.black, modifier = Modifier.weight(1f))
                 Text(BuildConfig.VERSION_NAME, fontSize = 15.sp, color = FbaColors.meta)

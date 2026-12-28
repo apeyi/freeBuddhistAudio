@@ -32,7 +32,9 @@ import com.dharmachakra.fba_android.ui.player.PlayerViewModel
 import com.dharmachakra.fba_android.ui.search.SearchScreen
 import com.dharmachakra.fba_android.ui.transcript.TranscriptScreen
 
-const val DONATE_URL = "https://www.freebuddhistaudio.com/donate/"
+/** FBA's privacy policy for the app (Settings, About). */
+const val PRIVACY_URL = "https://www.freebuddhistaudio.com/app-privacy"
+const val DONATE_URL = "https://www.freebuddhistaudio.com/donate?source=app"
 // Triratna accounts are managed on thebuddhistcentre.com (the SSO's own
 // "forgot password" link points here); the app can't change an SSO password itself.
 /** Manage account (name, photo, password) lives on the Triratna sign-in site. */
@@ -209,6 +211,7 @@ fun NavGraph(
                 onBack = { navController.popBackStack() },
                 onDownloadsClick = { navController.navigate(if (canDownload) Routes.DOWNLOADS else Routes.JOIN) },
                 onContactSupport = { navController.navigate(Routes.HELP) },
+                onPrivacyPolicy = { openUrl(PRIVACY_URL) },
             )
         }
         if (FeatureFlags.AUTH) {

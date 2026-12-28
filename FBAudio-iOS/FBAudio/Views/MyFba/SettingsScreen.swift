@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Settings (SPEC "Settings"): Playback (Play the next talk automatically, Download over Wi-Fi
 /// only), Talks (Talk languages), Listening history (Clear listening history), Storage (Downloads,
-/// Remove all downloads) and About (Contact support, Version). No remastered setting: the switch
+/// Remove all downloads) and About (Contact support, Privacy policy, Version). No remastered setting: the switch
 /// is on each remastered talk. Mirrors Android `SettingsScreen`.
 struct SettingsScreen: View {
     var onDownloadsClick: () -> Void = {}
@@ -12,6 +12,7 @@ struct SettingsScreen: View {
     @ObservedObject private var settings = AppSettings.shared
     @ObservedObject private var auth = AuthRepository.shared
     @ObservedObject private var downloadManager = DownloadManager.shared
+    @Environment(\.openURL) private var openURL
     @State private var clearHistory = false
     @State private var removeDownloads = false
     /// The site's talk languages, for the names on the Talk languages row.
@@ -88,6 +89,7 @@ struct SettingsScreen: View {
 
             Section("About") {
                 Button("Contact support", action: onContactSupport).foregroundStyle(FbaColors.black)
+                Button("Privacy policy") { openURL(privacyURL) }.foregroundStyle(FbaColors.black)
                 LabeledContent("Version", value: version)
             }
         }

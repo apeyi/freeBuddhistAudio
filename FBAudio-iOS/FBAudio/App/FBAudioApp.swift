@@ -12,15 +12,18 @@ struct FBAudioApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            UpdateGate { ContentView() }
                 .environmentObject(player)
                 .fbaHourlyTheme(accentClock.accent)
                 // FBA's anonymous counts: an install, and one "in use" per calendar month.
                 .task { await UsageTracker.shared.appActive() }
+                // Is this version still served? Asks at most once an hour; never blocks when it can't ask.
+                .task { await UpdateChecker.shared.appActive() }
                 .task { CloudSync.shared.start() }
                 .onChange(of: scenePhase) { phase in
                     if phase == .active {
                         Task { await UsageTracker.shared.appActive() }
+                        Task { await UpdateChecker.shared.appActive() }
                         CloudSync.shared.start()
                     } else if phase == .background {
                         CloudSync.shared.flush()

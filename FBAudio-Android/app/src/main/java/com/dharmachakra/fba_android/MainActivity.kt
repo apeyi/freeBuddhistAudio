@@ -13,6 +13,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.dharmachakra.fba_android.ui.DeepLink
 import com.dharmachakra.fba_android.ui.FBAApp
+import com.dharmachakra.fba_android.ui.update.UpdateGate
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -26,33 +27,46 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var usage: com.dharmachakra.fba_android.data.usage.UsageTracker
 
+    @Inject lateinit var updates: com.dharmachakra.fba_android.data.update.UpdateChecker
+
     override fun onStart() {
         super.onStart()
         // FBA's anonymous counts: an install, and one "in use" per calendar month.
         usage.onAppActive()
+        // Is this version still served? Asks at most once an hour; never blocks when it can't ask.
+        updates.onAppActive()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestNotificationPermission()
+        readDebugMinimum(intent)
         // Only consume the launch intent's deep link on a fresh start — after a
         // configuration change the (persisted) intent has already been handled.
         if (savedInstanceState == null) {
             pendingDeepLink.value = extractDeepLink(intent)
         }
         setContent {
-            FBAApp(
-                deepLink = pendingDeepLink.value,
-                onDeepLinkConsumed = { pendingDeepLink.value = null },
-            )
+            UpdateGate {
+                FBAApp(
+                    deepLink = pendingDeepLink.value,
+                    onDeepLinkConsumed = { pendingDeepLink.value = null },
+                )
+            }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        readDebugMinimum(intent)
         extractDeepLink(intent)?.let { pendingDeepLink.value = it }
+    }
+
+    /** Debug builds only: `--es fbaMinVersion 99.0.0` shows the update screen. */
+    private fun readDebugMinimum(intent: Intent?) {
+        if (BuildConfig.DEBUG) intent?.getStringExtra("fbaMinVersion")?.let { updates.debugMinimum = it }
     }
 
     private fun extractDeepLink(intent: Intent?): DeepLink? {

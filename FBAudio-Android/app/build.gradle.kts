@@ -28,8 +28,8 @@ android {
         applicationId = "com.dharmachakra.fba_android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.11.0"
+        versionCode = 18
+        versionName = "0.12.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // FBA v2 API client key (per the API owners: identifies the app, not a secret).
         buildConfigField("String", "FBA_CLIENT_KEY", "\"${fbaLocalProps.getProperty("FBA_CLIENT_KEY", "")}\"")
@@ -152,6 +152,9 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test:core:1.6.1")
+
+    // Google Play's in-app update, for the "Please update the app" screen
+    implementation("com.google.android.play:app-update:2.1.0")
 
     // WorkManager
     implementation("androidx.work:work-runtime-ktx:2.10.0")

@@ -33,6 +33,12 @@ two external steps; files are ready in `docs/well-known/`.
 4. Verify: `adb shell pm get-app-links com.dharmachakra.fba_android` →
    `verified`; on iOS long-press a talk link in Notes → "Open in FBAudio".
 
+## App Store id for the update screen (iOS)
+
+`AppStoreLink.appId` (`FBAudio-iOS/FBAudio/Data/UpdateRules.swift`) is nil, so "Update" opens the App
+Store's front page instead of the app's own page. Before the public release, copy the number from
+App Store Connect > the app > App Information > "Apple ID" into it.
+
 ## iCloud sync (iOS): switch it on
 
 **Status:** built behind `FeatureFlags.iCloudSync` (off). Listening history and four

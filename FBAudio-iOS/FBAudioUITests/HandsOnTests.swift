@@ -321,6 +321,12 @@ final class HandsOnTests: XCTestCase {
         let autoplay = app.switches.matching(NSPredicate(format: "label CONTAINS 'Play the next talk automatically'")).firstMatch
         guard expect(autoplay, "autoplay switch in Settings", timeout: 30) else { return }
         snap("settings")
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        expect(button("Privacy policy"), "Privacy policy in Settings")
+        snap("settings-about")
+        app.swipeDown()
+        Thread.sleep(forTimeInterval: 1)
         note("autoplay before: \(String(describing: autoplay.value))")
         flip(autoplay)
         Thread.sleep(forTimeInterval: 1)
@@ -431,6 +437,22 @@ final class HandsOnTests: XCTestCase {
         guard expect(app.navigationBars["Downloads"], "Downloads screen", timeout: 10) else { return }
         Thread.sleep(forTimeInterval: 2)
         snap("downloads-screen")
+    }
+
+    // MARK: - Update screen
+
+    /// A minimum version above this one (debug builds only) puts the update screen in the app's place.
+    @MainActor
+    func test11UpdateScreen() {
+        start(["-fbaMinVersion", "99.0.0"])
+        guard expect(text("Please update the app"), "update screen", timeout: 45) else { return }
+        guard expect(button("Update"), "Update button") else { return }
+        Thread.sleep(forTimeInterval: 1)
+        if app.tabBars.firstMatch.exists { problem("the tab bar is still there behind the update screen") }
+        snap("update-screen")
+        button("Update").tap()
+        Thread.sleep(forTimeInterval: 6)
+        snap("update-tapped")
     }
 
     // MARK: - Browsing
