@@ -57,24 +57,14 @@ struct ListScreen: View {
                 }
             } else {
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
+                    Group {
+                        // A series page is a tall header and a few rows. In a lazy stack its estimated height
+                        // could keep changing at some scroll positions, and the app froze in layout.
                         if source.isSeries {
-                            seriesHeader
-                            seriesTabs
+                            VStack(alignment: .leading, spacing: 0) { pageContent }
                         } else {
-                            listHeader
+                            LazyVStack(alignment: .leading, spacing: 0) { pageContent }
                         }
-                        if onMoreSeriesTab { moreSeriesRows }
-                        if items.isEmpty && children.isEmpty {
-                            Text("No talks found").foregroundStyle(FbaColors.meta).padding(.vertical, 40)
-                        }
-                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
-                            if index > 0 { FbaColors.divider.frame(height: 1) }
-                            row(index, item)
-                                .onAppear { if index >= items.count - 6 { Task { await loadMore() } } }
-                        }
-                        if isLoadingMore { ProgressView().frame(maxWidth: .infinity).padding() }
-                        SupportFbaButton(action: onDonateClick).padding(.top, 20)
                     }
                     .padding(.horizontal, FbaDimens.margin)
                     .padding(.bottom, 24)
@@ -88,6 +78,30 @@ struct ListScreen: View {
         .task { await load() }
         .onAppear(perform: loadSaved)
         .onChange(of: player.isPlaying) { _ in loadSaved() }
+    }
+
+    @ViewBuilder
+    private var pageContent: some View {
+        if source.isSeries {
+            seriesHeader
+            seriesTabs
+        } else {
+            listHeader
+        }
+        if onMoreSeriesTab { moreSeriesRows }
+        if items.isEmpty && children.isEmpty {
+            Text("No talks found").foregroundStyle(FbaColors.meta).padding(.vertical, 40)
+        }
+        ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
+            // One view per item: a lazy stack can then count its rows without building them.
+            VStack(spacing: 0) {
+                if index > 0 { FbaColors.divider.frame(height: 1) }
+                row(index, item)
+            }
+            .onAppear { if index >= items.count - 6 { Task { await loadMore() } } }
+        }
+        if isLoadingMore { ProgressView().frame(maxWidth: .infinity).padding() }
+        SupportFbaButton(action: onDonateClick).padding(.top, 20)
     }
 
     // MARK: - Rows
