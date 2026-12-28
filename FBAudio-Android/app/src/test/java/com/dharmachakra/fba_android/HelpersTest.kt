@@ -1,5 +1,6 @@
 package com.dharmachakra.fba_android
 
+import com.dharmachakra.fba_android.ui.components.firstParagraph
 import com.dharmachakra.fba_android.ui.components.formatDuration
 import com.dharmachakra.fba_android.ui.components.formatFileSize
 import com.dharmachakra.fba_android.ui.components.safeFraction
@@ -72,5 +73,13 @@ class HelpersTest {
         assertTrue(formatFileSize(1500).contains("KB"))
         assertTrue(formatFileSize(1_500_000).contains("MB"))
         assertTrue(formatFileSize(1_500_000_000).contains("GB"))
+    }
+
+    @Test
+    fun `firstParagraph stops at the first line break`() {
+        assertEquals("One. Two.", firstParagraph("One. Two.\n\nThree."))
+        assertEquals("One.", firstParagraph("\n One. \r\n\r\nTwo."))
+        assertEquals("Only one.", firstParagraph("Only one."))
+        assertEquals("", firstParagraph("  "))
     }
 }

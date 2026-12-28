@@ -112,3 +112,6 @@ fun formatFileSize(bytes: Long): String {
         else -> "%.2f GB".format(java.util.Locale.UK, bytes / 1e9)
     }
 }
+
+/** The first paragraph of a longer text, for a card that has room for a few lines only. */
+fun firstParagraph(text: String): String = text.trim().lineSequence().first().trim()

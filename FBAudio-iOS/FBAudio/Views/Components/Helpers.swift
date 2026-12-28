@@ -68,3 +68,9 @@ func capitalizedFirst(_ s: String) -> String {
     guard let first = s.first else { return s }
     return String(first).uppercased() + s.dropFirst()
 }
+
+/// The first paragraph of a longer text, for a card that has room for a few lines only.
+func firstParagraph(_ text: String) -> String {
+    let lines = text.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: .newlines)
+    return (lines.first ?? "").trimmingCharacters(in: .whitespaces)
+}

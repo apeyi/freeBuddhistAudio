@@ -175,7 +175,7 @@ struct HomeScreen: View {
             cardRow("Series", action: onSangharakshitaSeriesClick)
             VStack(alignment: .leading, spacing: 10) {
                 Text("The Digital Legacy").font(.title3.weight(.bold)).foregroundStyle(.white)
-                Text(digitalLegacy?.description ?? "Since 1967, the team at Dharmachakra has been sharing Urgyen Sangharakshita's Dharma talks with the world.")
+                Text(digitalLegacy.map { firstParagraph($0.description) } ?? "Since 1967, the team at Dharmachakra has been sharing Urgyen Sangharakshita's Dharma talks with the world.")
                     .font(.subheadline).foregroundStyle(.white).lineLimit(4)
                 HStack(spacing: 12) {
                     Button(action: onDonateClick) {

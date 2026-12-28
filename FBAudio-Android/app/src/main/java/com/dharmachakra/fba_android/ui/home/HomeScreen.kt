@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dharmachakra.fba_android.ui.components.firstParagraph
 import com.dharmachakra.fba_android.FeatureFlags
 import com.dharmachakra.fba_android.R
 import com.dharmachakra.fba_android.domain.model.ContentSource
@@ -150,7 +151,7 @@ fun HomeScreen(
                 SangharakshitaCard(
                     talkCount = state.sangharakshitaTalkCount,
                     seriesCount = state.sangharakshitaSeriesCount,
-                    legacyText = state.digitalLegacy?.description
+                    legacyText = state.digitalLegacy?.description?.let(::firstParagraph)
                         ?: "Since 1967, the team at Dharmachakra has been sharing Urgyen Sangharakshita's Dharma talks with the world.",
                     onYear = onSangharakshitaByYearClick,
                     onSeries = onSangharakshitaSeriesClick,

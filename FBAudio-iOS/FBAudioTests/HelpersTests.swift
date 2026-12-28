@@ -59,4 +59,11 @@ final class HelpersTests: XCTestCase {
         let offline = ErrorResponse.error(-1, nil, nil, URLError(.notConnectedToInternet))
         XCTAssertEqual(friendlyError(offline), "Connection error. Check your internet.")
     }
+
+    func testFirstParagraphStopsAtTheFirstLineBreak() {
+        XCTAssertEqual(firstParagraph("One. Two.\n\nThree."), "One. Two.")
+        XCTAssertEqual(firstParagraph("\n One. \r\n\r\nTwo."), "One.")
+        XCTAssertEqual(firstParagraph("Only one."), "Only one.")
+        XCTAssertEqual(firstParagraph("  "), "")
+    }
 }
