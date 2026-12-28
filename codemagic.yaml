@@ -182,6 +182,23 @@ workflows:
           #    and failed on "no devices"; the fetched App Store profile needs none.
           xcode-project use-profiles
 
+          # 2b. CarPlay needs Apple's permission on the App ID. A profile without it makes
+          #     the whole archive fail, so then this build goes out without CarPlay. Once
+          #     the profile has it, CarPlay is in again without any change here.
+          HAS_CARPLAY=no
+          for P in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"/*.mobileprovision \
+                   "$HOME/Library/MobileDevice/Provisioning Profiles"/*.mobileprovision; do
+            [ -f "$P" ] || continue
+            security cms -D -i "$P" > /tmp/profile.plist 2>/dev/null || continue
+            echo "Permissions in the profile:"
+            /usr/libexec/PlistBuddy -c "Print :Entitlements" /tmp/profile.plist
+            if grep -q "com.apple.developer.carplay-audio" /tmp/profile.plist; then HAS_CARPLAY=yes; fi
+          done
+          if [ "$HAS_CARPLAY" = no ]; then
+            echo "WARNING: the profile has no CarPlay permission. Building WITHOUT CarPlay."
+            /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.carplay-audio" FBAudio/FBAudio.entitlements
+          fi
+
           # 3. Unique, increasing build number. Ask App Store Connect for the
           #    highest build it already has, but never trust that alone: when the
           #    lookup returns nothing (it did, and the upload was then rejected

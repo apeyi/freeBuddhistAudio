@@ -701,6 +701,13 @@ class AudioPlayer: ObservableObject {
          center.previousTrackCommand, center.changePlaybackPositionCommand]
     }
 
+    /// The rate is 0 while paused. The chosen speed goes along as the default rate, or CarPlay's
+    /// speed button reads "0x" for a paused talk.
+    nonisolated static func rates(isPlaying: Bool, speed: Float) -> [String: Any] {
+        [MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? speed : 0,
+         MPNowPlayingInfoPropertyDefaultPlaybackRate: speed]
+    }
+
     private func updateNowPlayingInfo() {
         guard let talk = currentTalk, !ReadAloud.shared.hasRemoteControls else { return }
         var info: [String: Any] = [
@@ -708,8 +715,8 @@ class AudioPlayer: ObservableObject {
             MPMediaItemPropertyArtist: talk.speaker,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: currentPosition,
             MPMediaItemPropertyPlaybackDuration: duration,
-            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? playbackSpeed : 0,
         ]
+        info.merge(Self.rates(isPlaying: isPlaying, speed: playbackSpeed)) { $1 }
         if talk.tracks.count > 1 {
             info[MPNowPlayingInfoPropertyChapterNumber] = currentTrackIndex
             info[MPNowPlayingInfoPropertyChapterCount] = talk.tracks.count

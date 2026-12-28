@@ -1,3 +1,4 @@
+import MediaPlayer
 import XCTest
 @testable import FBAudio
 
@@ -44,5 +45,12 @@ final class CarPlayRulesTests: XCTestCase {
     func testArtworkCoversTheSquare() {
         XCTAssertEqual(CarPlayArtwork.fill(CGSize(width: 200, height: 100), CGSize(width: 50, height: 50)), CGSize(width: 100, height: 50))
         XCTAssertEqual(CarPlayArtwork.fill(.zero, CGSize(width: 50, height: 50)), CGSize(width: 50, height: 50))
+    }
+
+    func testAPausedTalkKeepsItsSpeedForTheSpeedButton() {
+        let paused = AudioPlayer.rates(isPlaying: false, speed: 1.5)
+        XCTAssertEqual(paused[MPNowPlayingInfoPropertyPlaybackRate] as? Float, 0)
+        XCTAssertEqual(paused[MPNowPlayingInfoPropertyDefaultPlaybackRate] as? Float, 1.5)
+        XCTAssertEqual(AudioPlayer.rates(isPlaying: true, speed: 1.5)[MPNowPlayingInfoPropertyPlaybackRate] as? Float, 1.5)
     }
 }
