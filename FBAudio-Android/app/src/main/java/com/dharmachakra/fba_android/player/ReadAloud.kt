@@ -62,6 +62,30 @@ class ReadAloud @Inject constructor(@ApplicationContext private val context: Con
     /** Bumped on every start/pause/stop so callbacks from an earlier utterance are ignored. */
     private var session = 0
 
+    /**
+     * The headphone and car buttons work the reading: from when it starts until it ends or a
+     * talk plays. Android offers them to the talk player first, because the voice's sound comes
+     * from the phone's speech app and not from this one (see `PlaybackService`).
+     */
+    var hasButtons = false
+        private set
+
+    /** A talk is playing: the buttons are its own again. */
+    fun releaseButtons() { hasButtons = false }
+
+    /** Acts on a media button when the reading has them. True when it did. */
+    fun onMediaKey(keyCode: Int): Boolean {
+        val s = _state.value ?: return false
+        if (!hasButtons) return false
+        when (ReadAloudKeys.action(keyCode, s.speaking)) {
+            ReadAloudKeys.Action.PAUSE -> pause()
+            ReadAloudKeys.Action.RESUME -> resume()
+            ReadAloudKeys.Action.STOP -> stop()
+            ReadAloudKeys.Action.NOTHING -> Unit
+        }
+        return true
+    }
+
     /** Start reading [paragraphs] from paragraph [from]. */
     fun start(
         key: String, title: String, imageUrl: String, route: String,
@@ -76,6 +100,8 @@ class ReadAloud @Inject constructor(@ApplicationContext private val context: Con
         index = 0
         language = languageCode
         _state.value = State(key, title, imageUrl, route, q[0].paragraph, q[0].span, speaking = true)
+        hasButtons = true
+        ReadAloudService.start(context)   // lock-screen controls
         speakCurrent()
     }
 
@@ -97,6 +123,8 @@ class ReadAloud @Inject constructor(@ApplicationContext private val context: Con
         if (s.speaking) return
         session++
         _state.value = s.copy(speaking = true)
+        hasButtons = true
+        ReadAloudService.start(context)
         speakCurrent()
     }
 
@@ -105,6 +133,7 @@ class ReadAloud @Inject constructor(@ApplicationContext private val context: Con
         tts?.stop()
         audio.abandonAudioFocusRequest(focusRequest)
         _state.value = null
+        hasButtons = false
         queue = emptyList()
         texts = emptyList()
     }

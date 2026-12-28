@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import MediaPlayer
 
 /// Read aloud: reads a transcript with the iPhone's own voice (`AVSpeechSynthesizer`, whose
 /// voices are all on the device, so it costs nothing and works offline). One text at a time,
@@ -53,6 +54,11 @@ final class ReadAloud: ObservableObject {
     /// the audio session says an interruption began.
     private var cutOffAt: Date?
 
+    /// The lock screen shows the text and its buttons work the reading: from when it starts
+    /// until it ends or a talk plays.
+    private(set) var hasRemoteControls = false
+    private var artwork: (url: String, image: MPMediaItemArtwork)?
+
     private init() {
         synthesizer.delegate = events
     }
@@ -71,6 +77,10 @@ final class ReadAloud: ObservableObject {
         voice = Self.chooseVoice(languageCode)
         state = State(key: key, title: title, imageUrl: imageUrl, reader: reader,
                       paragraph: first.paragraph, span: first.span, speaking: true)
+        if hasRemoteControls { // another text was being read
+            showOnLockScreen()
+            loadArtwork()
+        }
         speakCurrent()
     }
 
@@ -85,6 +95,7 @@ final class ReadAloud: ObservableObject {
         halt()
         s.speaking = false
         state = s
+        showOnLockScreen()
     }
 
     /// Carry on from the sentence it stopped in.
@@ -93,6 +104,7 @@ final class ReadAloud: ObservableObject {
         guard var s = state, !s.speaking else { return }
         s.speaking = true
         state = s
+        showOnLockScreen()
         speakCurrent()
     }
 
@@ -102,6 +114,55 @@ final class ReadAloud: ObservableObject {
         state = nil
         queue = []
         texts = []
+        artwork = nil
+        guard hasRemoteControls else { return }
+        releaseRemoteControls()
+        AudioPlayer.shared.takeRemoteControls()
+    }
+
+    // MARK: - Lock screen (the buttons are set up by AudioPlayer, which passes them on)
+
+    /// A talk starts to play: it shows itself on the lock screen from here on.
+    func releaseRemoteControls() {
+        guard hasRemoteControls else { return }
+        hasRemoteControls = false
+        for command in AudioPlayer.talkOnlyCommands(.shared()) { command.isEnabled = true }
+    }
+
+    private func takeRemoteControls() {
+        guard !hasRemoteControls else { return }
+        hasRemoteControls = true
+        for command in AudioPlayer.talkOnlyCommands(.shared()) { command.isEnabled = false }
+        showOnLockScreen()
+        loadArtwork()
+    }
+
+    private func showOnLockScreen() {
+        guard hasRemoteControls, let s = state else { return }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = Self.nowPlayingInfo(
+            s, artwork: artwork?.url == s.imageUrl ? artwork?.image : nil)
+    }
+
+    /// What the lock screen shows for a text. A reading has no length, so there is no time line.
+    nonisolated static func nowPlayingInfo(_ s: State, artwork: MPMediaItemArtwork?) -> [String: Any] {
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: s.title,
+            MPMediaItemPropertyArtist: "Read aloud",
+            MPNowPlayingInfoPropertyIsLiveStream: true,
+            MPNowPlayingInfoPropertyPlaybackRate: s.speaking ? 1.0 : 0.0,
+        ]
+        if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
+        return info
+    }
+
+    private func loadArtwork() {
+        guard let address = state?.imageUrl, artwork?.url != address, let url = URL(string: address) else { return }
+        Task {
+            guard let (data, _) = try? await URLSession.shared.data(from: url), let image = UIImage(data: data),
+                  state?.imageUrl == address else { return }
+            artwork = (address, MPMediaItemArtwork(boundsSize: image.size) { _ in image })
+            showOnLockScreen()
+        }
     }
 
     // MARK: - Interruptions (called by AudioPlayer, which listens to the audio session)
@@ -160,6 +221,7 @@ final class ReadAloud: ObservableObject {
             s.span = u.span
             state = s
         }
+        takeRemoteControls()
         synthesizer.speak(utterance)
     }
 

@@ -2,7 +2,9 @@ package com.dharmachakra.fba_android.player
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.view.KeyEvent
 import androidx.annotation.OptIn
+import androidx.core.content.IntentCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -44,6 +46,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var persistence: PlaybackPersistence
     @Inject lateinit var upNext: UpNextController
     @Inject lateinit var sleepTimer: SleepTimer
+    @Inject lateinit var readAloud: ReadAloud
 
     private var mediaSession: MediaLibrarySession? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -68,6 +71,10 @@ class PlaybackService : MediaLibraryService() {
 
         // Dismiss notification when playback ends (prevents stale notification)
         player.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) readAloud.releaseButtons()
+            }
+
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
                     if (!player.playWhenReady) {
@@ -101,6 +108,17 @@ class PlaybackService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
 
     private inner class LibraryCallback : MediaLibrarySession.Callback {
+
+        /** While a text is read aloud, headphone buttons work the reading, not the paused talk. */
+        override fun onMediaButtonEvent(
+            session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent,
+        ): Boolean {
+            if (!readAloud.hasButtons) return super.onMediaButtonEvent(session, controllerInfo, intent)
+            val key = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
+                ?: return super.onMediaButtonEvent(session, controllerInfo, intent)
+            // The release of the button counts as handled too.
+            return key.action != KeyEvent.ACTION_DOWN || key.repeatCount > 0 || readAloud.onMediaKey(key.keyCode)
+        }
 
         override fun onGetLibraryRoot(
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?,

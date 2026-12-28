@@ -76,6 +76,12 @@
             </intent-filter>
         </service>
 
+        <!-- Read aloud: lock-screen controls, and permission to go on with the screen off. -->
+        <service
+            android:name=".player.ReadAloudService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
         <!-- Lets the system restart playback from the media notification / a
              Bluetooth play button after the process has been killed
              (MediaSession.Callback.onPlaybackResumption). -->

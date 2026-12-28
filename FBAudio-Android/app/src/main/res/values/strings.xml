@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Free Buddhist Audio</string>
+    <!-- Name of the notification channel, shown in the phone's settings. -->
+    <string name="read_aloud_channel">Read aloud</string>
 </resources>

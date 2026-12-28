@@ -92,6 +92,7 @@ class AudioPlayer: ObservableObject {
     private func activateSession() {
         // One voice at a time: a talk starting to play pauses Read aloud.
         ReadAloud.shared.pause()
+        ReadAloud.shared.releaseRemoteControls()
         try? AVAudioSession.sharedInstance().setActive(true)
     }
 
@@ -677,8 +678,25 @@ class AudioPlayer: ObservableObject {
 
     // MARK: - Now Playing Info / Remote Commands
 
+    /// Read aloud gives the lock screen back (it finished, was stopped, or a talk is playing).
+    func takeRemoteControls() {
+        let center = MPRemoteCommandCenter.shared()
+        for command in Self.talkOnlyCommands(center) { command.isEnabled = true }
+        if currentTalk == nil {
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        } else {
+            updateNowPlayingInfo()
+        }
+    }
+
+    /// Skipping, chapters and the position slider mean nothing while a text is read aloud.
+    static func talkOnlyCommands(_ center: MPRemoteCommandCenter) -> [MPRemoteCommand] {
+        [center.skipForwardCommand, center.skipBackwardCommand, center.nextTrackCommand,
+         center.previousTrackCommand, center.changePlaybackPositionCommand]
+    }
+
     private func updateNowPlayingInfo() {
-        guard let talk = currentTalk else { return }
+        guard let talk = currentTalk, !ReadAloud.shared.hasRemoteControls else { return }
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: talk.tracks[safe: currentTrackIndex]?.title.nonEmpty ?? talk.title,
             MPMediaItemPropertyArtist: talk.speaker,
@@ -722,15 +740,21 @@ class AudioPlayer: ObservableObject {
     private func setupRemoteCommands() {
         let center = MPRemoteCommandCenter.shared()
         center.playCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.play() }
+            Task { @MainActor in
+                if ReadAloud.shared.hasRemoteControls { ReadAloud.shared.resume() } else { self?.play() }
+            }
             return .success
         }
         center.pauseCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.pause() }
+            Task { @MainActor in
+                if ReadAloud.shared.hasRemoteControls { ReadAloud.shared.pause() } else { self?.pause() }
+            }
             return .success
         }
         center.togglePlayPauseCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.togglePlayPause() }
+            Task { @MainActor in
+                if ReadAloud.shared.hasRemoteControls { ReadAloud.shared.toggle() } else { self?.togglePlayPause() }
+            }
             return .success
         }
         center.skipForwardCommand.preferredIntervals = [30]
