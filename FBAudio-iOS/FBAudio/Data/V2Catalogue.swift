@@ -238,13 +238,15 @@ enum V2Catalogue {
         }
     }
 
-    /// Episodes of either podcast matching `query`, as rows that play (`PodcastRules.talkId`).
-    static func searchPodcasts(_ query: String) async throws -> [SearchResult] {
+    /// Episodes of either podcast matching `query`. Search doesn't give their audio: `getEpisode` does.
+    static func searchPodcasts(_ query: String) async throws -> [PodcastEpisode] {
         try await SearchAPI.search(kind: .podcast, q: query, pageSize: 50).items.map { hit in
-            SearchResult(catNum: PodcastRules.talkId(hit.item.id), title: hit.item.title,
-                         speaker: hit.item.speaker ?? hit.item.subtitle ?? "",
-                         imageUrl: hit.item.image ?? "", path: hit.item.webUrl,
-                         year: hit.item.year ?? 0, durationSeconds: max(hit.item.durationSeconds ?? 0, 0))
+            // `subtitle` is the name to show; `speaker` is the speaker's slug.
+            PodcastEpisode(id: hit.item.id, title: hit.item.title,
+                           speaker: hit.item.subtitle ?? hit.item.speaker ?? "",
+                           publishedAt: hit.item.publishedAt.map { episodeDates.string(from: $0) } ?? "",
+                           durationSeconds: max(hit.item.durationSeconds ?? 0, 0), imageUrl: hit.item.image ?? "",
+                           description: PodcastRules.cleanDescription(hit.item.descriptionText ?? ""))
         }
     }
 

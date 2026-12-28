@@ -47,6 +47,8 @@ import kotlinx.serialization.Contextual
  * @param hasRemaster For talks and series; `null` for other kinds.
  * @param durationSeconds Length of the original recording: for a talk, `Talk.durationSeconds`; for a series, its talks' lengths added up (the talks the caller can see). `null` for other kinds, and when a length is not known. 
  * @param webUrl 
+ * @param publishedAt For podcast episodes, when the episode was published (as `PodcastEpisode.publishedAt`); `null` for other kinds. Added in draft.9.
+ * @param descriptionText For podcast episodes, the episode's description as plain text (as `PodcastEpisode.descriptionText`); `null` for other kinds. Added in draft.9.
  */
 @Serializable
 
@@ -104,7 +106,15 @@ data class ListItem (
     val durationSeconds: kotlin.Int?,
 
     @SerialName(value = "webUrl")
-    val webUrl: kotlin.String
+    val webUrl: kotlin.String,
+
+    /* For podcast episodes, when the episode was published (as `PodcastEpisode.publishedAt`); `null` for other kinds. Added in draft.9. */
+    @Contextual @SerialName(value = "publishedAt")
+    val publishedAt: java.time.OffsetDateTime?,
+
+    /* For podcast episodes, the episode's description as plain text (as `PodcastEpisode.descriptionText`); `null` for other kinds. Added in draft.9. */
+    @SerialName(value = "descriptionText")
+    val descriptionText: kotlin.String?
 
 ) {
 

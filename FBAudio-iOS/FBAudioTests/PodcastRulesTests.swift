@@ -39,6 +39,11 @@ final class PodcastRulesTests: XCTestCase {
         XCTAssertEqual(PodcastRules.cleanDescription("One\ntwo\n  \nThree\n"), "One\ntwo\n\nThree")
     }
 
+    func testASearchResultsDescriptionIsOneRunOfText() {
+        XCTAssertEqual(PodcastRules.rowDescription("One\r\ntwo\n\n  Three \n\nSubscribe to Dharmabytes: twice a week"), "One two Three")
+        XCTAssertEqual(PodcastRules.rowDescription(""), "")
+    }
+
     /// An episode plays as a talk with one track, under its own id.
     func testAnEpisodeBecomesATalkWithOneTrack() {
         let episode = PodcastEpisode(id: "43712384", podcast: "fba", title: "Deep Time Awakening", speaker: "Dhivan",

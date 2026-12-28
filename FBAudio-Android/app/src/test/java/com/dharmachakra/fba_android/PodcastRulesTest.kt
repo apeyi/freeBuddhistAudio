@@ -41,6 +41,12 @@ class PodcastRulesTest {
     }
 
     @Test
+    fun `a search result's description is one run of text`() {
+        assertEquals("One two Three", PodcastRules.rowDescription("One\r\ntwo\n\n  Three \n\nSubscribe to Dharmabytes: twice a week"))
+        assertEquals("", PodcastRules.rowDescription(""))
+    }
+
+    @Test
     fun `sharing an episode gives the podcasts page, a talk its own page`() {
         assertEquals("https://www.freebuddhistaudio.com/community/podcasts", PodcastRules.shareUrl("pod:43712384"))
         assertEquals("https://www.freebuddhistaudio.com/audio/details?num=LOC3505", PodcastRules.shareUrl("LOC3505"))

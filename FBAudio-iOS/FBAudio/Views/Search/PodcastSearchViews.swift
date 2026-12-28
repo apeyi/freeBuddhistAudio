@@ -3,7 +3,7 @@ import SwiftUI
 /// Podcast search: episodes of either podcast for `query` ("" = nothing searched yet).
 struct PodcastResults {
     var query = ""
-    var items: [SearchResult] = []
+    var items: [PodcastEpisode] = []
     var isLoading = false
     var error: String?
 }
@@ -16,7 +16,8 @@ struct PodcastSearchResults: View {
     /// What is in the search field.
     let term: String
     let onRetry: () -> Void
-    let onPlay: (SearchResult) -> Void
+    /// Plays the episode, or pauses / resumes the one playing; given its player id (`PodcastRules.talkId`).
+    let onPlay: (String) -> Void
     @ObservedObject private var player = AudioPlayer.shared
 
     private var termTooShort: Bool { term.trimmingCharacters(in: .whitespaces).count < 3 }
@@ -54,22 +55,20 @@ struct PodcastSearchResults: View {
         .padding(.horizontal, FbaDimens.margin).padding(.top, 6).padding(.bottom, 4)
     }
 
-    private func row(_ item: SearchResult) -> some View {
-        VStack(spacing: 0) {
-            CompactTalkRow(title: item.title, meta: Self.meta(item), imageUrl: item.imageUrl,
-                           onClick: { onPlay(item) },
-                           onPlay: { onPlay(item) },
-                           isCurrent: player.activeCatNum == item.catNum,
-                           isPlaying: player.isPlaying)
+    private func row(_ episode: PodcastEpisode) -> some View {
+        let id = PodcastRules.talkId(episode.id)
+        let meta = PodcastRules.metaLine(speaker: episode.speaker, publishedAt: episode.publishedAt,
+                                         length: ListRules.lengthLabel(episode.durationSeconds),
+                                         currentYear: Calendar.current.component(.year, from: Date()))
+        return VStack(spacing: 0) {
+            CompactTalkRow(title: episode.title, meta: meta, imageUrl: episode.imageUrl,
+                           onClick: { onPlay(id) },
+                           onPlay: { onPlay(id) },
+                           isCurrent: player.activeCatNum == id,
+                           isPlaying: player.isPlaying,
+                           description: PodcastRules.rowDescription(episode.description))
             FbaColors.divider.frame(height: 1)
         }
         .padding(.horizontal, FbaDimens.margin)
-    }
-
-    /// "Speaker · 2021 · 58 min", leaving out what is not known.
-    static func meta(_ item: SearchResult) -> String {
-        let speaker: String? = item.speaker.isEmpty ? nil : item.speaker
-        let year: String? = item.year > 0 ? String(item.year) : nil
-        return [speaker, year, ListRules.lengthLabel(item.durationSeconds)].compactMap { $0 }.joined(separator: " · ")
     }
 }

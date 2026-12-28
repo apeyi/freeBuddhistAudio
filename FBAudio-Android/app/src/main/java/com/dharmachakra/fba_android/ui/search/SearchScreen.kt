@@ -1,5 +1,6 @@
 package com.dharmachakra.fba_android.ui.search
 
+import com.dharmachakra.fba_android.domain.PodcastRules
 import com.dharmachakra.fba_android.ui.list.ListRules
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.remember
@@ -101,9 +102,11 @@ fun SearchScreen(
     }
 
     fun open(result: SearchResult) = if (result.isTalk) onTalkClick(result.catNum) else onItemClick(result)
-    val play: (SearchResult) -> Unit = { r ->
-        if (player?.currentTalk?.catNum == r.catNum) playerViewModel?.togglePlayPause() else playerViewModel?.playTalk(r.catNum)
+    fun playId(id: String) {
+        if (player?.currentTalk?.catNum == id) playerViewModel?.togglePlayPause() else playerViewModel?.playTalk(id)
     }
+    val play: (SearchResult) -> Unit = { r -> playId(r.catNum) }
+    val currentYear = remember { java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) }
 
     Scaffold(contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)) { padding ->
         LazyColumn(
@@ -203,17 +206,18 @@ fun SearchScreen(
                         }
                         pods.query.isNotEmpty() && pods.items.isEmpty() -> item { EmptyState("No podcast episodes for \"${pods.query}\"") }
                         // An episode row plays the episode; it can then be opened full screen from the bar.
-                        else -> items(pods.items, key = { "p|${it.catNum}" }) { r ->
+                        else -> items(pods.items, key = { "p|${it.id}" }) { e ->
+                            val id = PodcastRules.talkId(e.id)
                             Column(Modifier.padding(horizontal = PageMargin)) {
                                 CompactTalkRow(
-                                    title = r.title,
-                                    meta = listOfNotNull(r.speaker.takeIf { it.isNotBlank() }, r.year.takeIf { it > 0 }?.toString(),
-                                        ListRules.lengthLabel(r.durationSeconds)).joinToString(" · "),
-                                    imageUrl = r.imageUrl,
-                                    onClick = { focusManager.clearFocus(); play(r) },
-                                    onPlay = if (playerViewModel != null) ({ play(r) }) else null,
-                                    isCurrent = player?.activeCatNum == r.catNum,
+                                    title = e.title,
+                                    meta = PodcastRules.metaLine(e.speaker, e.publishedAt, ListRules.lengthLabel(e.durationSeconds), currentYear),
+                                    imageUrl = e.imageUrl,
+                                    onClick = { focusManager.clearFocus(); playId(id) },
+                                    onPlay = if (playerViewModel != null) ({ playId(id) }) else null,
+                                    isCurrent = player?.activeCatNum == id,
                                     isPlaying = player?.isPlaying == true,
+                                    description = PodcastRules.rowDescription(e.description),
                                 )
                                 HorizontalDivider(color = FbaColors.divider)
                             }

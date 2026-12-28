@@ -84,7 +84,7 @@ class V2TalkMapperTest {
         val item = Serializer.kotlinxSerializationJson.decodeFromString(HistoryItem.serializer(), """
             {"talk":{"kind":"talk","id":"01","title":"Who is the Buddha?","subtitle":"Sangharakshita","image":"https://x/i.jpg",
                      "year":1968,"language":"en","speaker":"Sangharakshita","place":null,"placeName":null,"omOnly":false,
-                     "talkCount":null,"hasRemaster":true,"durationSeconds":3271,"webUrl":"https://x"},
+                     "talkCount":null,"hasRemaster":true,"durationSeconds":3271,"webUrl":"https://x","publishedAt":null,"descriptionText":null},
              "lastListenedAt":"2026-11-20T10:00:00Z","listens":2,"action":"streamStart"}
         """.trimIndent())
         val serverMs = item.lastListenedAt.toInstant().toEpochMilli()
@@ -111,7 +111,7 @@ class V2TalkMapperTest {
         fun item(duration: String, remaining: String) = Serializer.kotlinxSerializationJson.decodeFromString(
             com.dharmachakra.fba_android.api.models.ContinueItem.serializer(), """
             {"talk":{"kind":"talk","id":"01","title":"T","subtitle":"S","image":"https://x/i.jpg","year":null,"language":"en","speaker":"S",
-                     "place":null,"placeName":null,"omOnly":false,"talkCount":null,"hasRemaster":false,"durationSeconds":$duration,"webUrl":"https://x"},
+                     "place":null,"placeName":null,"omOnly":false,"talkCount":null,"hasRemaster":false,"durationSeconds":$duration,"webUrl":"https://x","publishedAt":null,"descriptionText":null},
              "checkpoint":{"catNum":"01","trackId":"a1","timeSeconds":30,"updatedAt":"2026-11-20T10:10:00Z","finishedAt":null},
              "remainingSeconds":$remaining}
         """.trimIndent())
@@ -146,7 +146,7 @@ class V2TalkMapperTest {
     fun historyMergeAppliesFinishedFromTheAccount() {
         fun item(finishedAt: String?) = Serializer.kotlinxSerializationJson.decodeFromString(HistoryItem.serializer(), """
             {"talk":{"kind":"talk","id":"01","title":"T","subtitle":"S","image":null,"year":null,"language":"en","speaker":"S",
-                     "place":null,"placeName":null,"omOnly":false,"talkCount":null,"hasRemaster":false,"durationSeconds":600,"webUrl":"https://x"},
+                     "place":null,"placeName":null,"omOnly":false,"talkCount":null,"hasRemaster":false,"durationSeconds":600,"webUrl":"https://x","publishedAt":null,"descriptionText":null},
              "lastListenedAt":"2026-11-20T10:00:00Z","listens":1,"action":"streamStart",
              "checkpoint":{"catNum":"01","trackId":"a1","timeSeconds":590,"updatedAt":"2026-11-20T10:10:00Z",
                            "finishedAt":${finishedAt?.let { "\"$it\"" } ?: "null"}}}

@@ -62,7 +62,7 @@ struct SearchScreen: View {
     @State private var lastTerm = ""
     /// Podcast search: its results, what has been fetched per term, and the search in flight.
     @State private var podcastResults = PodcastResults()
-    @State private var podcastCache: [String: [SearchResult]] = [:]
+    @State private var podcastCache: [String: [PodcastEpisode]] = [:]
     @State private var podcastTask: Task<Void, Never>?
 
     let onTalkClick: (String) -> Void
@@ -182,7 +182,7 @@ struct SearchScreen: View {
         case .transcripts:
             transcriptsContent
         case .podcasts:
-            PodcastSearchResults(results: podcastResults, term: query, onRetry: { search() }, onPlay: { play($0) })
+            PodcastSearchResults(results: podcastResults, term: query, onRetry: { search() }, onPlay: { player.playOrPauseById($0) })
         default:
             if isLoading && results.isEmpty {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 40)

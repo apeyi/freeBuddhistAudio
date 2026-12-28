@@ -72,7 +72,7 @@ class TalkRepository: ObservableObject {
     }
 
     /// Episodes of either podcast matching `query`, as rows that play.
-    func searchPodcasts(_ query: String) async throws -> [SearchResult] {
+    func searchPodcasts(_ query: String) async throws -> [PodcastEpisode] {
         try await V2Catalogue.searchPodcasts(query)
     }
 

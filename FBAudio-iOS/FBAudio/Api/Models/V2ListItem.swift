@@ -37,8 +37,12 @@ public struct V2ListItem: Codable, JSONEncodable, Hashable {
     /** Length of the original recording: for a talk, `Talk.durationSeconds`; for a series, its talks' lengths added up (the talks the caller can see). `null` for other kinds, and when a length is not known.  */
     public var durationSeconds: Int?
     public var webUrl: String
+    /** For podcast episodes, when the episode was published (as `PodcastEpisode.publishedAt`); `null` for other kinds. Added in draft.9. */
+    public var publishedAt: Date?
+    /** For podcast episodes, the episode's description as plain text (as `PodcastEpisode.descriptionText`); `null` for other kinds. Added in draft.9. */
+    public var descriptionText: String?
 
-    public init(kind: V2ListItemKind, id: String, title: String, subtitle: String?, image: String?, year: Int?, language: String?, speaker: String?, place: String?, placeName: String?, omOnly: Bool, talkCount: Int?, hasRemaster: Bool?, durationSeconds: Int?, webUrl: String) {
+    public init(kind: V2ListItemKind, id: String, title: String, subtitle: String?, image: String?, year: Int?, language: String?, speaker: String?, place: String?, placeName: String?, omOnly: Bool, talkCount: Int?, hasRemaster: Bool?, durationSeconds: Int?, webUrl: String, publishedAt: Date?, descriptionText: String?) {
         self.kind = kind
         self.id = id
         self.title = title
@@ -54,6 +58,8 @@ public struct V2ListItem: Codable, JSONEncodable, Hashable {
         self.hasRemaster = hasRemaster
         self.durationSeconds = durationSeconds
         self.webUrl = webUrl
+        self.publishedAt = publishedAt
+        self.descriptionText = descriptionText
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
@@ -72,6 +78,8 @@ public struct V2ListItem: Codable, JSONEncodable, Hashable {
         case hasRemaster
         case durationSeconds
         case webUrl
+        case publishedAt
+        case descriptionText
     }
 
     // Encodable protocol methods
@@ -93,6 +101,8 @@ public struct V2ListItem: Codable, JSONEncodable, Hashable {
         try container.encode(hasRemaster, forKey: .hasRemaster)
         try container.encode(durationSeconds, forKey: .durationSeconds)
         try container.encode(webUrl, forKey: .webUrl)
+        try container.encode(publishedAt, forKey: .publishedAt)
+        try container.encode(descriptionText, forKey: .descriptionText)
     }
 }
 

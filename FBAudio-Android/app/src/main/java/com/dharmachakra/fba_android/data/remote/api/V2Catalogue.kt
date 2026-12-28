@@ -248,18 +248,18 @@ class V2Catalogue @Inject constructor(
         try { podcasts.getPodcastEpisode(id).toDomain() } catch (e: ClientException) { if (e.statusCode == 404) null else throw e }
     }
 
-    /** Episodes of either podcast matching [query], as rows that play ([PodcastRules.talkId]). */
-    suspend fun searchPodcasts(query: String): List<SearchResult> = withContext(Dispatchers.IO) {
+    /** Episodes of either podcast matching [query]. Search doesn't give their audio: [getEpisode] does. */
+    suspend fun searchPodcasts(query: String): List<PodcastEpisode> = withContext(Dispatchers.IO) {
         search.search(SearchKind.PODCAST, query, pageSize = 50).items.map { hit ->
-            SearchResult(
-                catNum = PodcastRules.talkId(hit.item.id),
+            PodcastEpisode(
+                id = hit.item.id,
                 title = hit.item.title,
                 // `subtitle` is the name to show; `speaker` is the speaker's slug.
                 speaker = hit.item.subtitle ?: hit.item.speaker ?: "",
-                imageUrl = hit.item.image ?: "",
-                path = hit.item.webUrl,
-                year = hit.item.year ?: 0,
+                publishedAt = hit.item.publishedAt?.toString() ?: "",
                 durationSeconds = (hit.item.durationSeconds ?: 0).coerceAtLeast(0),
+                imageUrl = hit.item.image ?: "",
+                description = PodcastRules.cleanDescription(hit.item.descriptionText ?: ""),
             )
         }
     }

@@ -7,6 +7,7 @@ import com.dharmachakra.fba_android.data.repository.ContentRepository
 import com.dharmachakra.fba_android.domain.model.TranscriptHit
 import com.dharmachakra.fba_android.data.repository.TalkRepository
 import com.dharmachakra.fba_android.domain.model.SangharakshitaData
+import com.dharmachakra.fba_android.domain.model.PodcastEpisode
 import com.dharmachakra.fba_android.domain.model.SearchResult
 import com.dharmachakra.fba_android.ui.friendlyError
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -62,7 +63,7 @@ data class TranscriptResults(
 /** Podcast search: episodes of either podcast for [query] ("" = nothing searched yet). */
 data class PodcastResults(
     val query: String = "",
-    val items: List<SearchResult> = emptyList(),
+    val items: List<PodcastEpisode> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null,
 )
@@ -144,7 +145,7 @@ class SearchViewModel @Inject constructor(
         if (stale) search()
     }
 
-    private val podcastCache = mutableMapOf<String, List<SearchResult>>()
+    private val podcastCache = mutableMapOf<String, List<PodcastEpisode>>()
 
     private suspend fun performPodcastSearch(query: String) {
         val cached = podcastCache[query.lowercase()]
