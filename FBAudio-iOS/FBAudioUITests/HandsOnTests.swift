@@ -478,6 +478,35 @@ final class HandsOnTests: XCTestCase {
 
     // MARK: - Browsing
 
+    /// The list of all series: every sort chip puts the list in its order.
+    @MainActor
+    func test13SeriesListSorts() {
+        start([])
+        // "Series" is also a button on the Sangharakshita card; the Collections tile comes after it.
+        var tile: XCUIElement? {
+            let all = app.buttons.matching(NSPredicate(format: "label == 'Series'")).allElementsBoundByIndex
+            return all.last { $0.isHittable && $0.frame.minY > app.frame.height * 0.2 && $0.frame.maxY < app.frame.height * 0.8 }
+        }
+        guard expect(button("People"), "the Collections tiles on Home", timeout: 45) else { return }
+        var swipes = 0
+        while !(button("People").isHittable && tile != nil) && swipes < 8 { app.swipeUp(velocity: .slow); swipes += 1 }
+        guard let found = tile else { problem("the Series tile is not in reach"); return }
+        found.tap()
+        guard expect(button("Newest"), "sort chips on the series list", timeout: 30) else { return }
+        snap("series-a-to-z")
+        func firstRow() -> String { textContaining("Series · ").label }
+        let start = firstRow()
+        for chip in ["Newest", "Oldest", "Speaker"] {
+            tap(button(chip), chip)
+            guard waitUntil("the list is back, by \(chip)", timeout: 30, {
+                self.button(chip).exists && self.button(chip).isSelected && self.textContaining("Series · ").exists
+            }) else { return }
+            note("first row by \(chip): \(firstRow())")
+            if firstRow() == start { problem("\(chip) did not change the first row") }
+            snap("series-\(chip.lowercased())")
+        }
+    }
+
     /// Home, Explore, a series page and its tabs: a scroll through with screenshots.
     @MainActor
     func test10Browse() {

@@ -2,6 +2,8 @@ package com.dharmachakra.fba_android.ui.list
 
 import com.dharmachakra.fba_android.domain.model.ContentSource
 import com.dharmachakra.fba_android.domain.model.ListSort
+import com.dharmachakra.fba_android.domain.model.SearchResult
+import java.text.Normalizer
 
 /** Pure rules for list and series pages: lengths, sort chips, speaker lines. */
 object ListRules {
@@ -42,10 +44,38 @@ object ListRules {
             // One speaker's talks: sorting by speaker would do nothing.
             "s" -> listOf(ListSort.TITLE, ListSort.NEWEST, ListSort.OLDEST)
             "p", "th", "genre", "lang" -> ListSort.entries
+            "cat" -> if (isAllSeries(source)) ListSort.entries else emptyList()
             else -> emptyList()
         }
+        is ContentSource.ApiCollection -> if (isAllSeries(source)) ListSort.entries else emptyList()
         else -> emptyList()
     }
+
+    /** The list of every series, from a tile or from the menu (`/browse?cat=allSeries`). */
+    fun isAllSeries(source: ContentSource?): Boolean {
+        val type = when (source) {
+            is ContentSource.ApiCollection -> source.type
+            is ContentSource.Browse -> Regex("[?&]cat=([^&]+)").find(source.path)?.groupValues?.get(1)
+            else -> null
+        }
+        return type?.lowercase()?.replace("_", "") == "allseries"
+    }
+
+    /**
+     * The whole list of series in the order of a chip. FBA's API only gives it A to Z, so the app
+     * sorts it: years as on the talk lists (series without a year last), speakers A to Z with
+     * unnamed ones last. Series that tie stay A to Z.
+     */
+    fun sortSeries(aToZ: List<SearchResult>, sort: ListSort): List<SearchResult> = when (sort) {
+        ListSort.TITLE -> aToZ
+        ListSort.NEWEST -> aToZ.sortedByDescending { it.year }
+        ListSort.OLDEST -> aToZ.sortedBy { if (it.year > 0) it.year else Int.MAX_VALUE }
+        ListSort.SPEAKER -> aToZ.sortedWith(compareBy({ it.speaker.isBlank() }, { plainName(it.speaker) }))
+    }
+
+    /** A name to sort by: no accents, no capitals ("Śubhūti" next to "Subhuti"). */
+    private fun plainName(name: String): String =
+        Normalizer.normalize(name.trim(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
 
     /** The chip selected when a list opens: A to Z, except a language's talks (newest first). */
     fun defaultSort(source: ContentSource?): ListSort? {

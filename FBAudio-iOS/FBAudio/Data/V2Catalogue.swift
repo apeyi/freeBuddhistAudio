@@ -14,6 +14,7 @@ enum V2Catalogue {
     /// `languages` (the Talk languages setting) only reaches the site lists FBA filters by language.
     static func getPage(_ source: ContentSource, page: Int, sort: ListSort? = nil,
                         languages: [String]? = nil) async throws -> ListPage {
+        if let sort, sort != .title, ListRules.isAllSeries(source) { return try await allSeries(source, sort: sort) }
         switch source {
         case .apiCollection(let type, let title):
             return try await apiCollection(type, title: title, page: page, languages: languages)
@@ -22,6 +23,27 @@ enum V2Catalogue {
         case .browse(let path): return try await browse(path, page: page, sort: toApi(sort), languages: languages)
         case .series(let path): return toListPage(try await CatalogueAPI.getSeries(catNum: extractNum(path)))
         }
+    }
+
+    /// Every series in one page, in an order the API doesn't offer for this list.
+    private static func allSeries(_ source: ContentSource, sort: ListSort) async throws -> ListPage {
+        var title: String?
+        if case .apiCollection(_, let name) = source { title = name }
+        let first = try await CatalogueAPI.getList(kind: .allseries, page: 1, pageSize: 100)
+        var found = first.items
+        var number = 2
+        while number <= first.paging.totalPages {
+            found += try await CatalogueAPI.getList(kind: .allseries, page: number, pageSize: 100).items
+            number += 1
+        }
+        var seen = Set<String>()
+        let all = found.map(toSearchResult).filter { seen.insert($0.catNum).inserted }
+        var result = toListPage(first, titleOverride: title)
+        result.items = ListRules.sortSeries(all, by: sort)
+        result.totalItems = all.count
+        // Numbered as the last page: there is nothing more to load.
+        result.page = (all.count + PAGE - 1) / PAGE
+        return result
     }
 
     /// A speaker's series, most recent first (the series page's "More series" tab).

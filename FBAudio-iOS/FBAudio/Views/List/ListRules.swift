@@ -44,11 +44,49 @@ enum ListRules {
             // One speaker's talks: sorting by speaker would do nothing.
             case "s": return [.title, .newest, .oldest]
             case "p", "th", "genre", "lang": return ListSort.allCases
+            case "cat": return isAllSeries(source) ? ListSort.allCases : []
             default: return []
             }
-        case .apiCollection, .series:
+        case .apiCollection:
+            return isAllSeries(source) ? ListSort.allCases : []
+        case .series:
             return []
         }
+    }
+
+    /// The list of every series, from a tile or from the menu (`/browse?cat=allSeries`).
+    static func isAllSeries(_ source: ContentSource?) -> Bool {
+        let type: String?
+        switch source {
+        case .apiCollection(let name, _)?: type = name
+        case .browse(let path)?: type = ContentSource.queryValue("cat", in: path)
+        default: type = nil
+        }
+        return type?.lowercased().replacingOccurrences(of: "_", with: "") == "allseries"
+    }
+
+    /// The whole list of series in the order of a chip. FBA's API only gives it A to Z, so the app
+    /// sorts it: years as on the talk lists (series without a year last), speakers A to Z with
+    /// unnamed ones last. Series that tie stay A to Z.
+    static func sortSeries(_ aToZ: [SearchResult], by sort: ListSort) -> [SearchResult] {
+        switch sort {
+        case .title: return aToZ
+        case .newest: return stableSorted(aToZ, key: { $0.year }, before: { $0 > $1 })
+        case .oldest: return stableSorted(aToZ, key: { $0.year > 0 ? $0.year : Int.max }, before: { $0 < $1 })
+        case .speaker:
+            // Without accents and capitals; "1" puts the unnamed ones after every "0" name.
+            return stableSorted(aToZ, key: { item -> String in
+                let name = item.speaker.trimmingCharacters(in: .whitespacesAndNewlines)
+                return (name.isEmpty ? "1" : "0") + name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            }, before: { $0 < $1 })
+        }
+    }
+
+    /// Swift's own sort does not promise to keep the order of items that tie.
+    private static func stableSorted<K: Equatable>(_ items: [SearchResult], key: (SearchResult) -> K,
+                                                   before: (K, K) -> Bool) -> [SearchResult] {
+        let keyed = items.enumerated().map { (offset: $0.offset, key: key($0.element), item: $0.element) }
+        return keyed.sorted { $0.key == $1.key ? $0.offset < $1.offset : before($0.key, $1.key) }.map { $0.item }
     }
 
     /// The chip selected when a list opens: A to Z, except a language's talks (newest first).

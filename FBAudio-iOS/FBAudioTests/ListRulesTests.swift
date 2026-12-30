@@ -41,6 +41,28 @@ final class ListRulesTests: XCTestCase {
         XCTAssertEqual(ListSort.allCases.map(\.label), ["A to Z", "Newest", "Oldest", "Speaker"])
     }
 
+    func testTheListOfAllSeriesHasEverySortChipAndOpensAToZ() {
+        for source in [ContentSource.apiCollection("all_series", title: "Series"), ContentSource.browse("/browse?cat=allSeries")] {
+            XCTAssertEqual(ListRules.sortOptions(source), ListSort.allCases)
+            XCTAssertEqual(ListRules.defaultSort(source), ListSort.title)
+        }
+        XCTAssertEqual(ListRules.sortOptions(ContentSource.apiCollection("series_latest")), [])
+        XCTAssertEqual(ListRules.sortOptions(ContentSource.apiCollection("speakers")), [])
+    }
+
+    func testSeriesSortByYearAndSpeakerWithTiesLeftAToZ() {
+        func series(_ id: String, _ speaker: String, _ year: Int) -> SearchResult {
+            SearchResult(catNum: id, title: id, speaker: speaker, path: "/series/details?num=\(id)", year: year)
+        }
+        let list = [series("A", "Vajratara", 2015), series("B", "", 0), series("C", "\u{015A}ubh\u{016B}ti", 1967),
+                    series("D", "vajratara", 2024), series("E", "Subhadra", 2015)]
+        func order(_ sort: ListSort) -> String { ListRules.sortSeries(list, by: sort).map(\.catNum).joined() }
+        XCTAssertEqual(order(.title), "ABCDE")
+        XCTAssertEqual(order(.newest), "DAECB")
+        XCTAssertEqual(order(.oldest), "CAEDB")
+        XCTAssertEqual(order(.speaker), "ECADB")
+    }
+
     func testListsOpenAToZExceptALanguagesTalks() {
         XCTAssertEqual(ListRules.defaultSort(ContentSource.namedCollection("positive-emotion")), ListSort.title)
         XCTAssertEqual(ListRules.defaultSort(ContentSource.browse("/browse?p=Adhisthana")), ListSort.title)

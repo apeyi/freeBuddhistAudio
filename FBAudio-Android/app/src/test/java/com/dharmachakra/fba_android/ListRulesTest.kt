@@ -47,6 +47,29 @@ class ListRulesTest {
     }
 
     @Test
+    fun `the list of all series has every sort chip and opens A to Z`() {
+        for (source in listOf(ContentSource.ApiCollection("all_series", "Series"), ContentSource.Browse("/browse?cat=allSeries"))) {
+            assertEquals(ListSort.entries.toList(), ListRules.sortOptions(source))
+            assertEquals(ListSort.TITLE, ListRules.defaultSort(source))
+        }
+        assertEquals(emptyList<ListSort>(), ListRules.sortOptions(ContentSource.ApiCollection("series_latest")))
+        assertEquals(emptyList<ListSort>(), ListRules.sortOptions(ContentSource.ApiCollection("speakers")))
+    }
+
+    @Test
+    fun `series sort by year and speaker with ties left A to Z`() {
+        fun series(id: String, speaker: String, year: Int) =
+            com.dharmachakra.fba_android.domain.model.SearchResult(catNum = id, title = id, speaker = speaker, imageUrl = "", path = "/series/details?num=$id", year = year)
+        val list = listOf(series("A", "Vajratara", 2015), series("B", "", 0), series("C", "\u015Aubh\u016Bti", 1967),
+            series("D", "vajratara", 2024), series("E", "Subhadra", 2015))
+        fun order(sort: ListSort) = ListRules.sortSeries(list, sort).joinToString("") { it.catNum }
+        assertEquals("ABCDE", order(ListSort.TITLE))
+        assertEquals("DAECB", order(ListSort.NEWEST))
+        assertEquals("CAEDB", order(ListSort.OLDEST))
+        assertEquals("ECADB", order(ListSort.SPEAKER))
+    }
+
+    @Test
     fun `lists open A to Z except a language's talks`() {
         assertEquals(ListSort.TITLE, ListRules.defaultSort(ContentSource.NamedCollection("positive-emotion")))
         assertEquals(ListSort.TITLE, ListRules.defaultSort(ContentSource.Browse("/browse?p=Adhisthana")))

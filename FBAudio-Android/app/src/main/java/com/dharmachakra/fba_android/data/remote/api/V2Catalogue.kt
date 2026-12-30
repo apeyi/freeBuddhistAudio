@@ -17,6 +17,7 @@ import com.dharmachakra.fba_android.api.models.SearchKind
 import com.dharmachakra.fba_android.api.models.Series
 import com.dharmachakra.fba_android.api.models.TalkSort
 import com.dharmachakra.fba_android.domain.model.ListSort
+import com.dharmachakra.fba_android.ui.list.ListRules
 import com.dharmachakra.fba_android.domain.TalkLanguages
 import com.dharmachakra.fba_android.domain.TranscriptText
 import com.dharmachakra.fba_android.domain.model.TranscriptDoc
@@ -57,6 +58,7 @@ class V2Catalogue @Inject constructor(
     suspend fun getPage(
         source: ContentSource, page: Int, sort: ListSort? = null, languages: List<String>? = null,
     ): ListPage = withContext(Dispatchers.IO) {
+        if (sort != null && sort != ListSort.TITLE && ListRules.isAllSeries(source)) return@withContext allSeries(source, sort)
         when (source) {
             is ContentSource.ApiCollection -> apiCollection(source, page, languages = languages)
             is ContentSource.NamedCollection ->
@@ -64,6 +66,17 @@ class V2Catalogue @Inject constructor(
             is ContentSource.Browse -> browse(source.path, page, sort.toApi(), languages)
             is ContentSource.Series -> catalogue.getSeries(extractNum(source.path)).toListPage()
         }
+    }
+
+    /** Every series in one page, in an order the API doesn't offer for this list. */
+    private fun allSeries(source: ContentSource, sort: ListSort): ListPage {
+        val title = (source as? ContentSource.ApiCollection)?.title
+        val first = catalogue.getList(ListKind.ALL_SERIES, page = 1, pageSize = 100)
+        val rest = (2..first.paging.totalPages).flatMap { catalogue.getList(ListKind.ALL_SERIES, page = it, pageSize = 100).items }
+        val all = (first.items + rest).map { it.toSearchResult() }.distinctBy { it.catNum }
+        // Numbered as the last page: there is nothing more to load.
+        val lastPage = (all.size + PAGE - 1) / PAGE
+        return first.toListPage(title).copy(items = ListRules.sortSeries(all, sort), totalItems = all.size, page = lastPage)
     }
 
     /** A speaker's series, most recent first (the series page's "More series" tab). */
