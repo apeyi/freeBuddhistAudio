@@ -29,8 +29,8 @@ android {
         applicationId = "com.dharmachakra.fba_android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 19
-        versionName = "0.13.0"
+        versionCode = 20
+        versionName = "0.13.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // FBA v2 API client key (per the API owners: identifies the app, not a secret).
         buildConfigField("String", "FBA_CLIENT_KEY", "\"${fbaLocalProps.getProperty("FBA_CLIENT_KEY", "")}\"")
